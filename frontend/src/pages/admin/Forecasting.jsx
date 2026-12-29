@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrainCircuit, ChartLine, Gauge, Package, RefreshCw } from "lucide-react";
+import { BrainCircuit, ChartLine, Gauge, Package, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import toast from "react-hot-toast";
 import Badge from "../../components/internal/Badge";
 import Button from "../../components/internal/Button";
@@ -90,6 +90,19 @@ function EvaluasiModel({ evaluasi }) {
   );
 }
 
+// Naik/turun dibanding penjualan sebelumnya. Kosong bila menu itu belum terjual, jadi tidak ada pembandingnya.
+function Perubahan({ persen }) {
+  if (persen == null) return null;
+  const Ikon = persen > 0 ? TrendingUp : persen < 0 ? TrendingDown : null;
+  return (
+    <span className={`flex items-center gap-1 font-semibold ${persen > 0 ? "text-kmc-success" : persen < 0 ? "text-kmc-danger" : ""}`}>
+      {Ikon && <Ikon size={14} />}
+      {persen > 0 ? "+" : ""}
+      {formatAngka(persen)}%
+    </span>
+  );
+}
+
 // Hasil model analitik: perkiraan penjualan, menu berpotensi laku, kebutuhan bahan, dan evaluasi modelnya.
 export default function Forecasting() {
   const [data, setData] = useState(null);
@@ -151,6 +164,8 @@ export default function Forecasting() {
 
   const forecast = data.forecasting.slice(0, periode);
   const prediksi = data.prediksi_menu.items[0];
+  const pembanding = data.prediksi_menu.pembanding;
+  const maksPorsi = Math.max(...data.prediksi_menu.items.map((p) => p.perkiraan_porsi), 1);
 
   return (
     <div className="space-y-5">
@@ -170,7 +185,7 @@ export default function Forecasting() {
 
       <div className="grid gap-5 xl:grid-cols-3">
         <Card
-          className="xl:col-span-2"
+          className="flex flex-col xl:col-span-2"
           icon={ChartLine}
           title="Forecasting Penjualan"
           subtitle="Perkiraan pendapatan harian mulai hari ini"
@@ -182,21 +197,23 @@ export default function Forecasting() {
             </EmptyState>
           ) : (
             <>
-              <LineChart
-                judul="Grafik perkiraan pendapatan"
-                format={formatJutaan}
-                data={forecast.map((f) => ({
-                  label: formatTanggalPendek(f.tanggal),
-                  nilai: f.perkiraan_pendapatan,
-                  detail: (
-                    <>
-                      <p className="font-semibold">{formatTanggalPendek(f.tanggal)}</p>
-                      <p>{formatRupiah(f.perkiraan_pendapatan)}</p>
-                      <p className="text-kmc-muted2">± {f.perkiraan_transaksi} transaksi</p>
-                    </>
-                  ),
-                }))}
-              />
+              <div className="my-auto">
+                <LineChart
+                  judul="Grafik perkiraan pendapatan"
+                  format={formatJutaan}
+                  data={forecast.map((f) => ({
+                    label: formatTanggalPendek(f.tanggal),
+                    nilai: f.perkiraan_pendapatan,
+                    detail: (
+                      <>
+                        <p className="font-semibold">{formatTanggalPendek(f.tanggal)}</p>
+                        <p>{formatRupiah(f.perkiraan_pendapatan)}</p>
+                        <p className="text-kmc-muted2">± {f.perkiraan_transaksi} transaksi</p>
+                      </>
+                    ),
+                  }))}
+                />
+              </div>
               <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl bg-white/5 p-3">
                   <p className="text-xs text-kmc-muted2">Perkiraan transaksi</p>
@@ -212,6 +229,7 @@ export default function Forecasting() {
         </Card>
 
         <Card
+          className="flex flex-col"
           icon={BrainCircuit}
           title="Prediksi Menu Berpotensi Laku"
           subtitle={prediksi ? `7 hari ke depan · ${formatTanggalPendek(prediksi.periode_mulai)} – ${formatTanggalPendek(prediksi.periode_selesai)}` : "7 hari ke depan"}
@@ -222,18 +240,30 @@ export default function Forecasting() {
             </EmptyState>
           ) : (
             <>
-              <ol className="space-y-2.5">
+              <ol className="flex flex-1 flex-col justify-between gap-3">
                 {data.prediksi_menu.items.map((p, i) => (
-                  <li key={p.id_menu} className="flex items-center justify-between text-sm">
-                    <span>
-                      <span className="mr-2 font-bold text-kmc-acc">#{i + 1}</span>
-                      {p.name}
-                    </span>
-                    <span className="text-kmc-muted">± {formatAngka(p.perkiraan_porsi)} porsi</span>
+                  <li key={p.id_menu}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 truncate" title={p.name}>
+                        <span className="mr-2 font-bold text-kmc-acc">#{i + 1}</span>
+                        {p.name}
+                      </span>
+                      <span className="shrink-0 text-kmc-muted">± {formatAngka(p.perkiraan_porsi)} porsi</span>
+                    </div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/5">
+                      <div className="h-full rounded-full bg-gradient-to-r from-kmc-acc2 to-kmc-acc" style={{ width: `${(p.perkiraan_porsi / maksPorsi) * 100}%` }} />
+                    </div>
+                    <div className="mt-1 flex justify-between gap-3 text-xs text-kmc-muted2">
+                      <span>Sebelumnya {formatAngka(p.porsi_lalu)} porsi</span>
+                      <Perubahan persen={p.persen} />
+                    </div>
                   </li>
                 ))}
               </ol>
-              <p className="mt-3 text-xs text-kmc-muted2">Regresi Linear · diperbarui {formatWaktu(data.prediksi_menu.diperbarui)}</p>
+              <p className="mt-4 text-xs text-kmc-muted2">
+                {pembanding && `Sebelumnya = penjualan 7 hari, ${formatTanggalPendek(pembanding.mulai)} – ${formatTanggalPendek(pembanding.selesai)}. `}
+                Regresi Linear · diperbarui {formatWaktu(data.prediksi_menu.diperbarui)}
+              </p>
             </>
           )}
         </Card>

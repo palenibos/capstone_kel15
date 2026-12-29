@@ -1,6 +1,7 @@
 const { sequelize } = require("../../models");
 const tanggalWib = require("../../helpers/tanggalWib");
 const { sekarang } = require("../../helpers/waktu");
+const { TANGGAL, persen } = require("../../helpers/penjualan");
 
 const pilih = (sql, replacements) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 
@@ -12,11 +13,25 @@ class ForecastingController {
       const hariIni = tanggalWib(0, sekarang());
       const [prediksi, forecasting, kebutuhan, evaluasi] = await Promise.all([
         pilih(
-          `SELECT p.id_menu, c.name, p.perkiraan_porsi, p.dibuat_pada,
-                  to_char(p.periode_mulai, 'YYYY-MM-DD') AS periode_mulai, to_char(p.periode_selesai, 'YYYY-MM-DD') AS periode_selesai
-           FROM prediksi_menu p JOIN "Cuisines" c ON c.id = p.id_menu
-           WHERE p.dibuat_pada = (SELECT max(dibuat_pada) FROM prediksi_menu) AND p.periode_selesai >= :hariIni
-           ORDER BY p.perkiraan_porsi DESC, p.id_menu LIMIT 5`,
+          // Pembanding: penjualan 7 hari terakhir yang ada datanya sebelum periode prediksi. Bila data berhenti beberapa
+          // hari lalu, tujuh harinya ikut mundur, supaya hari kosong tidak membuat prediksi terlihat melonjak.
+          `WITH p AS (
+             SELECT * FROM prediksi_menu
+             WHERE dibuat_pada = (SELECT max(dibuat_pada) FROM prediksi_menu) AND periode_selesai >= :hariIni
+             ORDER BY perkiraan_porsi DESC, id_menu LIMIT 5
+           ), akhir AS (
+             SELECT max(${TANGGAL}) AS tanggal FROM transaksi t WHERE ${TANGGAL} < (SELECT min(periode_mulai) FROM p)
+           ), lalu AS (
+             SELECT d.id_menu, sum(d.jumlah)::int AS porsi
+             FROM detail_transaksi d JOIN transaksi t ON t.id_transaksi = d.id_transaksi CROSS JOIN akhir
+             WHERE ${TANGGAL} BETWEEN akhir.tanggal - 6 AND akhir.tanggal GROUP BY d.id_menu
+           )
+           SELECT p.id_menu, c.name, p.perkiraan_porsi, p.dibuat_pada,
+                  to_char(p.periode_mulai, 'YYYY-MM-DD') AS periode_mulai, to_char(p.periode_selesai, 'YYYY-MM-DD') AS periode_selesai,
+                  coalesce(lalu.porsi, 0) AS porsi_lalu,
+                  to_char(akhir.tanggal - 6, 'YYYY-MM-DD') AS lalu_mulai, to_char(akhir.tanggal, 'YYYY-MM-DD') AS lalu_selesai
+           FROM p JOIN "Cuisines" c ON c.id = p.id_menu CROSS JOIN akhir LEFT JOIN lalu ON lalu.id_menu = p.id_menu
+           ORDER BY p.perkiraan_porsi DESC, p.id_menu`,
           { hariIni }
         ),
         pilih(
@@ -50,7 +65,8 @@ class ForecastingController {
         forecasting,
         prediksi_menu: {
           diperbarui: prediksi[0]?.dibuat_pada || null,
-          items: prediksi.map(({ dibuat_pada, ...p }) => p),
+          pembanding: prediksi[0]?.lalu_mulai ? { mulai: prediksi[0].lalu_mulai, selesai: prediksi[0].lalu_selesai } : null,
+          items: prediksi.map(({ dibuat_pada, lalu_mulai, lalu_selesai, ...p }) => ({ ...p, persen: persen(p.perkiraan_porsi, p.porsi_lalu) })),
         },
         kebutuhan_bahan: kebutuhan.map((b) => {
           // Dibulatkan ke atas: tidak ada 0,4 pcs, dan pembulatan ke atas aman untuk keputusan restok.

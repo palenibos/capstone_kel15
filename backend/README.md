@@ -54,7 +54,7 @@ REST API (Express 5, Sequelize 6, PostgreSQL). Cara memasang dan menjalankan ada
 | POST | `/bahan-baku/:id/masuk` | Catat bahan masuk |
 | GET | `/bahan-baku/:id/riwayat` | Riwayat stok satu bahan |
 | GET | `/notifikasi/stok` | Bahan yang menipis atau habis |
-| GET | `/forecasting` | Perkiraan penjualan 30 hari, prediksi menu, kebutuhan bahan 7 hari, dan evaluasi model |
+| GET | `/forecasting` | Perkiraan penjualan 30 hari, prediksi menu beserta pembandingnya (penjualan 7 hari sebelumnya), kebutuhan bahan 7 hari, dan evaluasi model |
 | POST | `/analitik/perbarui` | Latih ulang model di service analitik |
 | GET, POST | `/users` | Daftar atau tambah akun |
 | GET, PUT | `/users/:id` | Detail atau ubah akun |

@@ -41,7 +41,7 @@ test("hanya admin yang boleh melihat forecasting", async () => {
 test("sebelum model pernah dijalankan: semua bagian kosong", async () => {
   expect(await lihat()).toEqual({
     forecasting: [],
-    prediksi_menu: { diperbarui: null, items: [] },
+    prediksi_menu: { diperbarui: null, pembanding: null, items: [] },
     kebutuhan_bahan: [],
     evaluasi_model: { diperbarui: null, items: [] },
   });
@@ -51,7 +51,7 @@ test("hasil model ditampilkan 30 hari mulai hari ini, kebutuhan bahan 7 hari", a
   await isi({ dari: -1, sampai: 30 });
   const isian = await lihat();
   expect(isian.prediksi_menu.items).toHaveLength(5);
-  expect(isian.prediksi_menu.items[0]).toEqual({ id_menu: 12, name: "Churros", perkiraan_porsi: 112, periode_mulai: tanggalWib(0), periode_selesai: tanggalWib(6) });
+  expect(isian.prediksi_menu.items[0]).toMatchObject({ id_menu: 12, name: "Churros", perkiraan_porsi: 112, periode_mulai: tanggalWib(0), periode_selesai: tanggalWib(6) });
   expect(new Date(isian.prediksi_menu.diperbarui).toISOString()).toBe("2026-12-04T17:30:00.000Z");
   // Baris kemarin dan hari ke-31 dibuang.
   expect(isian.forecasting).toHaveLength(30);
@@ -81,6 +81,51 @@ test("hasil model lama: hari yang sudah lewat tidak ditampilkan", async () => {
 test("prediksi menu tampil sampai hari terakhir periodenya", async () => {
   await isi({ dari: -6, sampai: 23, mulaiPrediksi: -6 });
   expect((await lihat()).prediksi_menu.items).toHaveLength(5);
+});
+
+// Porsi terjual sebuah menu dari hari ke-`dari` sampai ke-`sampai` dihitung dari hari ini (WIB), dijumlahkan di sini.
+async function terjual(id_menu, dari, sampai) {
+  const rows = await q(`SELECT t.tanggal_waktu, d.jumlah FROM detail_transaksi d JOIN transaksi t USING (id_transaksi) WHERE d.id_menu = :id_menu`, { id_menu });
+  const wib = (w) => new Date(new Date(w).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  return rows.filter((r) => wib(r.tanggal_waktu) >= tanggalWib(dari) && wib(r.tanggal_waktu) <= tanggalWib(sampai)).reduce((s, r) => s + r.jumlah, 0);
+}
+
+test("prediksi menu dibandingkan dengan penjualan 7 hari sebelum periodenya (hari ini tidak ikut)", async () => {
+  await isi({ dari: 0, sampai: 29 });
+  const { pembanding, items } = (await lihat()).prediksi_menu;
+  expect(pembanding).toEqual({ mulai: tanggalWib(-7), selesai: tanggalWib(-1) });
+  for (const m of items) {
+    const lalu = await terjual(m.id_menu, -7, -1);
+    expect(lalu).toBeGreaterThan(0);
+    expect(m.porsi_lalu).toBe(lalu);
+    expect(m.persen).toBeCloseTo(((m.perkiraan_porsi - lalu) / lalu) * 100, 0);
+  }
+});
+
+test("data penjualan berhenti sebelum hari ini: pembanding memakai 7 hari terakhir yang ada datanya", async () => {
+  await isi({ dari: 0, sampai: 29 });
+  await q(`UPDATE transaksi SET tanggal_waktu = tanggal_waktu - interval '4 days'`);
+  try {
+    const { pembanding, items } = (await lihat()).prediksi_menu;
+    // Hari terakhir yang ada transaksinya kini 4 hari lalu (dulu hari ini) atau 5 hari lalu (bila hari ini belum ada transaksi).
+    expect([tanggalWib(-4), tanggalWib(-5)]).toContain(pembanding.selesai);
+    const akhir = pembanding.selesai === tanggalWib(-4) ? -4 : -5;
+    expect(pembanding.mulai).toBe(tanggalWib(akhir - 6));
+    expect(items[0].porsi_lalu).toBe(await terjual(items[0].id_menu, akhir - 6, akhir));
+  } finally {
+    await q(`UPDATE transaksi SET tanggal_waktu = tanggal_waktu + interval '4 days'`);
+  }
+});
+
+test("menu yang belum pernah terjual: porsi lalu 0, tanpa persen", async () => {
+  await q(`INSERT INTO "Cuisines"(id, name, description, price, "imgUrl", "isAvailable", "categoryId", "createdAt", "updatedAt")
+           SELECT 999, 'Menu Baru', description, price, "imgUrl", true, "categoryId", now(), now() FROM "Cuisines" WHERE id = 1`);
+  try {
+    await isi({ dari: 0, sampai: 29 });
+    expect((await lihat()).prediksi_menu.items[0]).toMatchObject({ name: "Menu Baru", porsi_lalu: 0, persen: null });
+  } finally {
+    await q(`DELETE FROM prediksi_menu; DELETE FROM "Cuisines" WHERE id = 999`);
+  }
 });
 
 test("evaluasi model terbaru (MAE, RMSE, MAPE, MAPE pembanding)", async () => {
