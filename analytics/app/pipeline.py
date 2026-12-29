@@ -4,11 +4,11 @@ Fungsi di modul ini murni (tidak menyentuh database), sehingga mudah diuji denga
 
 1. Prediksi menu berpotensi laku (Regresi Linear): porsi harian tiap menu diprediksi dari riwayat
    porsinya (hari ke-7, rata-rata hari ke-8 s.d. 14 dan ke-15 s.d. 35), hari dalam minggu, harga,
-   masa gajian, dan event, lalu dijumlahkan untuk 7 hari ke depan. Koefisien riwayat porsi dibatasi
+   dan masa gajian, lalu dijumlahkan untuk 7 hari ke depan. Koefisien riwayat porsi dibatasi
    >= 0 agar menu yang makin laku tidak diprediksi makin sedikit. Dievaluasi pada total 7 hari per menu.
 2. Forecasting penjualan (Random Forest): jumlah transaksi dan pendapatan harian 30 hari ke depan.
    Model mempelajari rasio penjualan harian terhadap rata-rata 28 hari sebelumnya dari fitur
-   kalender (hari, akhir pekan, tanggal, masa gajian) dan penanda event, lalu rasio itu dikali
+   kalender (hari, akhir pekan, tanggal, masa gajian), lalu rasio itu dikali
    rata-rata 28 hari terakhir. Dengan begitu perkiraan berangkat dari level penjualan terbaru, bukan
    rata-rata seluruh data. Tren tidak diteruskan: selama 30 hari perkiraan tetap di sekitar level itu.
 3. Perkiraan kebutuhan bahan = perkiraan porsi per menu x resep.
@@ -40,17 +40,16 @@ class DataKurang(Exception):
 
 @dataclass
 class Data:
-    harian: pd.DataFrame  # tanggal, transaksi, pendapatan (transaksi yang sudah dibayar, sebelum hari ini)
+    harian: pd.DataFrame  # tanggal, transaksi, pendapatan (sebelum hari ini)
     menu_harian: pd.DataFrame  # tanggal, id_menu, porsi, harga
     menu: pd.DataFrame  # id_menu, nama, harga (semua menu, termasuk yang stoknya sedang habis)
-    event: pd.DataFrame  # id_event, tanggal
     resep: pd.DataFrame  # id_menu, id_bahan, jumlah_pakai
 
 
 @dataclass
 class Hasil:
     prediksi_menu: pd.DataFrame  # id_menu, periode_mulai, periode_selesai, perkiraan_porsi
-    forecasting: pd.DataFrame  # tanggal, perkiraan_transaksi, perkiraan_pendapatan, id_event
+    forecasting: pd.DataFrame  # tanggal, perkiraan_transaksi, perkiraan_pendapatan
     forecast_bahan: pd.DataFrame  # tanggal, id_bahan, perkiraan_kebutuhan
     evaluasi: list[dict]
     data_mulai: date
@@ -94,7 +93,7 @@ class _RegresiMenu:
     """Regresi linear (kuadrat terkecil) dengan koefisien riwayat porsi dibatasi >= 0.
 
     Tanpa batasan, fitur riwayat yang saling berkorelasi bisa mendapat koefisien negatif, sehingga menu
-    yang penjualannya naik justru diprediksi turun. Fitur lain (kalender, harga, event) tetap boleh
+    yang penjualannya naik justru diprediksi turun. Fitur lain (kalender, harga) tetap boleh
     bertanda apa saja: kolomnya dimasukkan dua kali (x dan -x) ke regresi berkoefisien non-negatif.
     """
 
@@ -111,15 +110,15 @@ class _RegresiMenu:
         return self.model.predict(self._X(X))
 
 
-def forecasting(harian: pd.DataFrame, tanggal_event, tanggal_depan: pd.DatetimeIndex):
+def forecasting(harian: pd.DataFrame, tanggal_depan: pd.DatetimeIndex):
     """harian: indeks tanggal lengkap, kolom transaksi & pendapatan. Hasil: (prediksi per target, evaluasi).
 
     Evaluasi meniru pemakaian nyata: model dilatih pada 80% hari awal, lalu seluruh 20% hari uji
     ditebak sekaligus dari rata-rata 28 hari terakhir data latih (tanpa melihat data uji).
     """
-    X = fitur_kalender(harian.index, tanggal_event)[KOLOM_FORECAST]
+    X = fitur_kalender(harian.index)[KOLOM_FORECAST]
     latih, uji = bagi_waktu(range(len(harian)))
-    X_depan = fitur_kalender(tanggal_depan, tanggal_event)[KOLOM_FORECAST]
+    X_depan = fitur_kalender(tanggal_depan)[KOLOM_FORECAST]
     prediksi, evaluasi = {}, []
     for target in ["transaksi", "pendapatan"]:
         y = harian[target].to_numpy(dtype=float)
@@ -150,13 +149,13 @@ def _pivot_menu(data: Data, tanggal: pd.DatetimeIndex) -> tuple[pd.DataFrame, pd
     return porsi.astype(float), harga.fillna(harga_kini).astype(float), harga_kini.reindex(ids)
 
 
-def prediksi_menu(data: Data, tanggal: pd.DatetimeIndex, tanggal_event, sampai: pd.Timestamp):
+def prediksi_menu(data: Data, tanggal: pd.DatetimeIndex, sampai: pd.Timestamp):
     """Latih regresi porsi harian per menu, lalu prediksi berulang hari demi hari hingga `sampai`.
 
     Hasil: (porsi harian prediksi [indeks tanggal setelah data, kolom id_menu], evaluasi).
     """
     porsi, harga, harga_kini = _pivot_menu(data, tanggal)
-    tabel = tabel_menu(porsi, harga, tanggal_event).dropna(subset=KOLOM_MENU)
+    tabel = tabel_menu(porsi, harga).dropna(subset=KOLOM_MENU)
     latih_t, uji_t = bagi_waktu(sorted(tabel["tanggal"].unique()))
     latih, uji = tabel[tabel["tanggal"].isin(latih_t)], tabel[tabel["tanggal"].isin(uji_t)]
     uji = uji.assign(prediksi=np.clip(_RegresiMenu().fit(latih, latih["porsi"]).predict(uji), 0, None))
@@ -183,7 +182,7 @@ def prediksi_menu(data: Data, tanggal: pd.DatetimeIndex, tanggal_event, sampai: 
         porsi.loc[d] = np.nan
         harga.loc[d] = harga_kini.to_numpy()
         jendela = slice(d - pd.Timedelta(days=RIWAYAT_FITUR), d)
-        baris = tabel_menu(porsi.loc[jendela], harga.loc[jendela], tanggal_event)
+        baris = tabel_menu(porsi.loc[jendela], harga.loc[jendela])
         baris = baris[baris["tanggal"] == d]
         porsi.loc[d] = np.clip(model.predict(baris), 0, None)
         hasil.append(d)
@@ -214,24 +213,20 @@ def jalankan(data: Data, hari_ini: date, hari_forecast: int = 30) -> Hasil:
     tanggal = pd.date_range(mulai, selesai)
     awal = _hari(hari_ini)  # hari pertama yang datanya belum dipakai
     tanggal_depan = pd.date_range(awal, periods=hari_forecast)
-    event = data.event.assign(tanggal=pd.to_datetime(data.event["tanggal"])).sort_values(["tanggal", "id_event"])
-    tanggal_event = list(event["tanggal"])
 
     harian = data.harian.assign(tanggal=pd.to_datetime(data.harian["tanggal"])).set_index("tanggal")[["transaksi", "pendapatan"]]
     harian = harian.reindex(tanggal).fillna(0).astype(float)  # hari tanpa transaksi dihitung 0
-    pred, eval_forecast = forecasting(harian, tanggal_event, tanggal_depan)
+    pred, eval_forecast = forecasting(harian, tanggal_depan)
 
     akhir_menu = awal + pd.Timedelta(days=HARI_PREDIKSI_MENU - 1)
-    porsi_depan, eval_menu = prediksi_menu(data, tanggal, tanggal_event, akhir_menu)
+    porsi_depan, eval_menu = prediksi_menu(data, tanggal, akhir_menu)
     porsi_7hari = porsi_depan.loc[awal:akhir_menu].sum()
 
-    id_event = event.drop_duplicates("tanggal").set_index("tanggal")["id_event"]
     hasil_forecast = pd.DataFrame(
         {
             "tanggal": tanggal_depan.date,
             "perkiraan_transaksi": np.rint(pred["transaksi"]).astype(int),
             "perkiraan_pendapatan": np.rint(pred["pendapatan"]).astype(int),
-            "id_event": [None if pd.isna(v := id_event.get(t)) else int(v) for t in tanggal_depan],
         }
     )
     hasil_menu = (

@@ -19,3 +19,10 @@ def test_database_url_dengan_driver_tidak_diubah(monkeypatch):
 def test_nama_database_khusus_tetap_memakai_db_lokal(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@contoh.neon.tech/neondb")
     assert url_database("kosan_uji").database == "kosan_uji"
+
+
+def test_nama_database_bawaan(monkeypatch):
+    """Tanpa berkas .env, service memakai nama database yang sama dengan bawaan backend."""
+    for nama in ("DATABASE_URL", "DB_NAME"):
+        monkeypatch.delenv(nama, raising=False)
+    assert url_database().database == "kosan_mantan_pos"

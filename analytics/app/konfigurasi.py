@@ -33,5 +33,5 @@ def url_database(nama_database: str | None = None) -> URL | str:
         password=os.getenv("DB_PASSWORD") or None,
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", "5432")),
-        database=nama_database or os.getenv("DB_NAME", "kosan_mantan_db"),
+        database=nama_database or os.getenv("DB_NAME", "kosan_mantan_pos"),
     )

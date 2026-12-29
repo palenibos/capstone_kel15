@@ -5,13 +5,12 @@ from app.fitur import KOLOM_MENU, fitur_kalender, tabel_menu
 
 
 def test_fitur_kalender():
-    f = fitur_kalender(["2026-11-28", "2026-11-25", "2026-12-01", "2026-12-07", "2026-11-30"], tanggal_event=["2026-12-07"])
+    f = fitur_kalender(["2026-11-28", "2026-11-25", "2026-12-01", "2026-12-07", "2026-11-30"])
     assert f.to_dict("list") == {
         "hari": [5, 2, 1, 0, 0],
         "akhir_pekan": [1, 0, 0, 0, 0],
         "tanggal": [28, 25, 1, 7, 30],
         "gajian": [0, 1, 1, 0, 0],
-        "event": [0, 0, 0, 1, 0],
     }
 
 

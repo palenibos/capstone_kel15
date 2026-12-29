@@ -9,8 +9,8 @@ from sqlalchemy.engine import Engine
 from .konfigurasi import url_database
 from .pipeline import Data, Hasil
 
-# Sama dengan definisi backend (helpers/penjualan.js): hanya transaksi yang sudah dibayar, tanggal menurut WIB.
-DIBAYAR = "t.status_pesanan IN ('diproses', 'siap_diambil', 'selesai')"
+# Sama dengan backend (helpers/penjualan.js): tanggal menurut WIB. Transaksi baru tersimpan setelah dibayar,
+# jadi semua baris dihitung sebagai penjualan.
 TANGGAL = "(t.tanggal_waktu AT TIME ZONE 'Asia/Jakarta')::date"
 
 
@@ -31,25 +31,24 @@ def muat(eng: Engine, hari_ini: date) -> Data:
         harian = _baca(
             conn,
             f"""SELECT {TANGGAL} AS tanggal, count(*)::int AS transaksi, sum(t.total)::bigint AS pendapatan
-                FROM transaksi t WHERE {DIBAYAR} AND {TANGGAL} < :hari_ini GROUP BY 1 ORDER BY 1""",
+                FROM transaksi t WHERE {TANGGAL} < :hari_ini GROUP BY 1 ORDER BY 1""",
             hari_ini=hari_ini,
         )
         menu_harian = _baca(
             conn,
             f"""SELECT {TANGGAL} AS tanggal, d.id_menu, sum(d.jumlah)::int AS porsi, avg(d.harga_satuan)::float AS harga
                 FROM detail_transaksi d JOIN transaksi t ON t.id_transaksi = d.id_transaksi
-                WHERE {DIBAYAR} AND {TANGGAL} < :hari_ini GROUP BY 1, 2 ORDER BY 1, 2""",
+                WHERE {TANGGAL} < :hari_ini GROUP BY 1, 2 ORDER BY 1, 2""",
             hari_ini=hari_ini,
         )
         # Semua menu, termasuk yang stoknya sedang habis: permintaannya tetap ada dan bahannya perlu direstok.
         menu = _baca(conn, 'SELECT id AS id_menu, name AS nama, price::float AS harga FROM "Cuisines" ORDER BY id')
-        event = _baca(conn, "SELECT id_event, tanggal FROM event ORDER BY tanggal, id_event")
         resep = _baca(conn, "SELECT id_menu, id_bahan, jumlah_pakai::float AS jumlah_pakai FROM resep")
     for df, kolom in [(harian, ["transaksi", "pendapatan"]), (menu_harian, ["porsi", "harga"])]:
         if df.empty:
             for k in kolom:
                 df[k] = pd.Series(dtype=float)
-    return Data(harian=harian, menu_harian=menu_harian, menu=menu, event=event, resep=resep)
+    return Data(harian=harian, menu_harian=menu_harian, menu=menu, resep=resep)
 
 
 def simpan(eng: Engine, hasil: Hasil) -> datetime:
@@ -59,13 +58,12 @@ def simpan(eng: Engine, hasil: Hasil) -> datetime:
     with eng.begin() as conn:
         conn.execute(
             text(
-                """INSERT INTO hasil_forecasting (id_event, tanggal_prediksi, perkiraan_transaksi, perkiraan_pendapatan, dibuat_pada, "createdAt", "updatedAt")
-                   VALUES (:id_event, :tanggal, :perkiraan_transaksi, :perkiraan_pendapatan, :dibuat_pada, :createdAt, :updatedAt)"""
+                """INSERT INTO hasil_forecasting (tanggal_prediksi, perkiraan_transaksi, perkiraan_pendapatan, dibuat_pada, "createdAt", "updatedAt")
+                   VALUES (:tanggal, :perkiraan_transaksi, :perkiraan_pendapatan, :dibuat_pada, :createdAt, :updatedAt)"""
             ),
             [
                 {
                     **baris,
-                    "id_event": None if pd.isna(baris["id_event"]) else int(baris["id_event"]),  # pandas menyimpan None sebagai NaN
                     "perkiraan_transaksi": int(baris["perkiraan_transaksi"]),
                     "perkiraan_pendapatan": int(baris["perkiraan_pendapatan"]),
                     **stempel,

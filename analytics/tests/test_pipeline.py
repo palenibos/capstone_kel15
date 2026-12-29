@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.pipeline import MIN_HARI, DataKurang, jalankan
+from app.pipeline import MIN_HARI, DataKurang, forecasting, jalankan
 from tests.conftest import AKHIR, HARI_INI, RESEP, data_buatan
 
 
@@ -21,20 +21,12 @@ def test_forecasting_30_hari_mulai_hari_pertama_tanpa_data(hasil):
     assert (hasil.data_mulai, hasil.data_selesai) == (AKHIR - timedelta(days=119), AKHIR)
 
 
-def test_hari_event_ditandai_dan_lebih_ramai(hasil):
-    f = hasil.forecasting.set_index("tanggal")
-    hari_event = AKHIR + timedelta(days=11)  # Jumat 11 Des 2026, ada event
-    pembanding = hari_event + timedelta(days=7)  # Jumat berikutnya tanpa event & bukan gajian
-    assert f.loc[hari_event, "id_event"] is not None and pd.isna(f.loc[pembanding, "id_event"])
-    assert f.loc[hari_event, "perkiraan_transaksi"] > 1.2 * f.loc[pembanding, "perkiraan_transaksi"]
-
-
 def test_akhir_pekan_dan_gajian_lebih_ramai(hasil):
     f = hasil.forecasting.assign(t=pd.to_datetime(hasil.forecasting["tanggal"]))
-    biasa = f[f["id_event"].isna() & ~f["t"].dt.day.isin([25, 26, 27, 1, 2, 3])]
+    biasa = f[~f["t"].dt.day.isin([25, 26, 27, 1, 2, 3])]
     rata = lambda df: df["perkiraan_transaksi"].mean()  # noqa: E731
     assert rata(biasa[biasa["t"].dt.day_of_week >= 5]) > 1.1 * rata(biasa[biasa["t"].dt.day_of_week.isin([1, 2, 3])])
-    gajian = f[f["id_event"].isna() & f["t"].dt.day.isin([25, 26, 27, 1, 2, 3]) & (f["t"].dt.day_of_week < 5)]
+    gajian = f[f["t"].dt.day.isin([25, 26, 27, 1, 2, 3]) & (f["t"].dt.day_of_week < 5)]
     assert rata(gajian) > rata(biasa[biasa["t"].dt.day_of_week < 5])
 
 
@@ -66,13 +58,28 @@ def test_evaluasi_mae_rmse_mape_80_20(hasil):
     assert (e["prediksi_menu"]["jumlah_latih"], e["prediksi_menu"]["jumlah_uji"]) == (68, 14)
     for x in e.values():
         assert x["mae"] > 0 and x["rmse"] >= x["mae"] and x["mape"] is not None
-    assert e["forecast_transaksi"]["mape"] < 15
+
+
+def test_forecasting_lebih_tepat_daripada_tebakan_rata_rata():
+    """Diukur pada 8 data acak: satu data saja bisa kebetulan mudah atau sulit ditebak (MAPE 8,6-16,3%).
+
+    Jumlah transaksi harian data buatan diacak 100-150, jadi rumus pembuatnya sendiri pun meleset 10-11%.
+    """
+    depan = pd.date_range(HARI_INI, periods=1)
+    evaluasi = []
+    for seed in range(1, 9):
+        harian = data_buatan(seed=seed).harian
+        harian = harian.assign(tanggal=pd.to_datetime(harian["tanggal"])).set_index("tanggal").astype(float)
+        evaluasi.append(forecasting(harian, depan)[1][0])
+    model, pembanding = (np.mean([e[k] for e in evaluasi]) for k in ("mape", "mape_pembanding"))
+    assert model < 12.5
+    assert model < 0.9 * pembanding
 
 
 def test_forecasting_memakai_level_terakhir():
     """Penjualan naik dari ~100 ke ~200 per hari: perkiraan berangkat dari level 28 hari terakhir, bukan rata-rata
     seluruh data. Tren tidak diteruskan: perkiraan tetap di sekitar level itu (lihat Keterbatasan di README)."""
-    data = data_buatan(event=[])
+    data = data_buatan()
     naik = np.linspace(1.0, 2.0, len(data.harian))
     data.harian = data.harian.assign(transaksi=(data.harian["transaksi"] * naik).round(), pendapatan=(data.harian["pendapatan"] * naik).round())
     h = jalankan(data, HARI_INI)
@@ -100,7 +107,6 @@ def test_data_hari_ini_tidak_dipakai():
     tambah.harian = tambah.harian.copy()
     tambah.harian.iloc[:-1] = asli.harian.to_numpy()
     tambah.menu_harian = pd.concat([asli.menu_harian, tambah.menu_harian[tambah.menu_harian["tanggal"] == HARI_INI]])
-    tambah.event = asli.event
     pd.testing.assert_frame_equal(jalankan(asli, HARI_INI).forecasting, jalankan(tambah, HARI_INI).forecasting)
 
 

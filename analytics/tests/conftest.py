@@ -15,16 +15,13 @@ RESEP = pd.DataFrame(
 )
 
 
-def data_buatan(hari: int = 120, akhir: date = AKHIR, seed: int = 7, event=None) -> Data:
-    """Penjualan harian 100-150 transaksi, x1,25 akhir pekan, x1,4 event, x1,15 masa gajian."""
+def data_buatan(hari: int = 120, akhir: date = AKHIR, seed: int = 7) -> Data:
+    """Penjualan harian 100-150 transaksi, x1,25 akhir pekan, x1,15 masa gajian."""
     rng = np.random.default_rng(seed)
     tanggal = pd.date_range(end=pd.Timestamp(akhir), periods=hari)
-    if event is None:
-        event = [pd.Timestamp(akhir) - pd.Timedelta(days=k) for k in range(5, hari, 13)] + [pd.Timestamp(akhir) + pd.Timedelta(days=11)]
-    event = pd.DatetimeIndex(event)
     harian, menu_harian = [], []
     for t in tanggal:
-        n = rng.integers(100, 151) * (1.25 if t.day_of_week >= 5 else 1) * (1.4 if t in event else 1) * (1.15 if t.day in (25, 26, 27, 1, 2, 3) else 1)
+        n = rng.integers(100, 151) * (1.25 if t.day_of_week >= 5 else 1) * (1.15 if t.day in (25, 26, 27, 1, 2, 3) else 1)
         n = int(round(n))
         porsi = rng.poisson(n * 1.6 * BOBOT)
         pendapatan = int(round(float((porsi * MENU["harga"].to_numpy()).sum()) * 1.1))
@@ -34,7 +31,6 @@ def data_buatan(hari: int = 120, akhir: date = AKHIR, seed: int = 7, event=None)
         harian=pd.DataFrame(harian),
         menu_harian=pd.DataFrame(menu_harian),
         menu=MENU.copy(),
-        event=pd.DataFrame({"id_event": range(1, len(event) + 1), "tanggal": [t.date() for t in event]}),
         resep=RESEP.copy(),
     )
 
