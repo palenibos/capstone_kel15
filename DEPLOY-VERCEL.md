@@ -61,7 +61,7 @@ git pull
 ```
 
 ```powershell
-npm --prefix backend install
+npm run install:backend
 ```
 
 Tempel `DATABASE_URL` di antara tanda kutip satu:
@@ -200,7 +200,7 @@ cd C:\capstone\capstone_kel15
 ```
 
 ```powershell
-npm --prefix backend install
+npm run install:backend
 ```
 
 Lalu isi ulang databasenya. `DATABASE_URL` bisa disalin dari **Settings → Environment Variables** di project `kosanmantan-api`:
