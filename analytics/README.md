@@ -128,7 +128,7 @@ Data 180 hari (hari ke-181 adalah hari ini dan tidak dipakai). Sebagai pembandin
 | Forecasting transaksi (Random Forest) | 36 hari | 27,88 transaksi | 33,82 transaksi | 10,38% | 14,73% |
 | Forecasting pendapatan (Random Forest) | 36 hari | Rp1.381.769 | Rp1.720.545 | 11,23% | 14,77% |
 
-Angka di atas dari `db:setup` tanggal 29 Desember 2026, dengan 12 menu yang mengikuti website asli kafe. Karena tanggal data digeser mengikuti hari reset, fitur kalender ikut bergeser dan MAPE forecasting bisa sedikit berbeda (±8–12% pada percobaan beberapa tanggal). Angka pembanding tidak berubah. Ambil angka terbaru dari `GET /metrics` atau kartu Evaluasi Model di halaman Forecasting.
+Angka di atas dari `db:setup` tanggal 29 Desember 2026, dengan 12 menu yang mengikuti website asli kafe. Karena tanggal data digeser mengikuti hari reset, fitur kalender ikut bergeser dan MAPE forecasting bisa sedikit berbeda. Pada percobaan 28 tanggal berurutan, hasilnya 8,1–10,6% untuk transaksi dan 8,2–11,7% untuk pendapatan, selalu lebih kecil daripada pembanding. Angka pembanding tidak berubah. Ambil angka terbaru dari `GET /metrics` atau kartu Evaluasi Model di halaman Forecasting.
 
 ## Pengujian
 
