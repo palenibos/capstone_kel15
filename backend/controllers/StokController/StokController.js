@@ -1,6 +1,6 @@
 const { Op } = require("sequelize");
 const { BahanBaku, RiwayatStok, User, sequelize } = require("../../models");
-const { formatBahan, ubahStok, perbaruiKetersediaanMenu, angka } = require("../../helpers/stok");
+const { BAHAN_PERLU_RESTOK, formatBahan, ubahStok, perbaruiKetersediaanMenu, angka } = require("../../helpers/stok");
 
 const namaUser = (u) => (u ? u.fullName || u.username : null);
 
@@ -124,7 +124,7 @@ class StokController {
   static async notifikasi(req, res, next) {
     try {
       const bahan = await BahanBaku.findAll({
-        where: sequelize.and({ status_aktif: true }, sequelize.where(sequelize.col("stok_saat_ini"), "<=", sequelize.col("stok_minimum"))),
+        where: sequelize.literal(BAHAN_PERLU_RESTOK),
         order: [["stok_saat_ini", "ASC"]],
       });
       res.status(200).json(bahan.map((b) => formatBahan(b)));

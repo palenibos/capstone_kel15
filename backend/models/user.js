@@ -2,14 +2,13 @@
 const { Model } = require("sequelize");
 const { hashPassword } = require("../helpers/bcrypt");
 
-const ROLE = ["admin", "kasir", "staff_operasional", "customer"];
+const ROLE = ["admin", "kasir", "staff_operasional"];
 
 module.exports = (sequelize, DataTypes) => {
   class User extends Model {
     static associate(models) {
       User.hasMany(models.Cuisine, { foreignKey: "authorId" });
       User.hasOne(models.Karyawan, { foreignKey: "id_pengguna" });
-      User.hasOne(models.Pelanggan, { foreignKey: "id_pengguna" });
       User.hasMany(models.RiwayatStok, { foreignKey: "id_pengguna" });
     }
 
@@ -26,6 +25,7 @@ module.exports = (sequelize, DataTypes) => {
       username: {
         type: DataTypes.STRING,
         unique: true,
+        allowNull: false,
       },
       fullName: DataTypes.STRING,
       email: {
@@ -48,7 +48,7 @@ module.exports = (sequelize, DataTypes) => {
       },
       role: {
         type: DataTypes.STRING,
-        defaultValue: "customer",
+        allowNull: false,
         validate: {
           isIn: { args: [ROLE], msg: "role tidak valid" },
         },

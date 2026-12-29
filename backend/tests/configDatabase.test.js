@@ -11,11 +11,13 @@ function bacaConfig(env) {
   return JSON.parse(execFileSync(process.execPath, ["-e", kode], { env: { ...bersih, ...env } }).toString());
 }
 
-test("tanpa DATABASE_URL: database lokal dari DB_*", () => {
-  const c = bacaConfig({ DB_NAME: "kosan_mantan_db" });
+test("tanpa DATABASE_URL: database lokal dari DB_*, bawaan kosan_mantan_pos", () => {
+  const c = bacaConfig({ DB_NAME: "db_uji" });
   expect(c.development.use_env_variable).toBeUndefined();
-  expect(c.development.database).toBe("kosan_mantan_db");
-  expect(c.production.database).toBe("kosan_mantan_db");
+  expect(c.development.database).toBe("db_uji");
+  expect(c.production.database).toBe("db_uji");
+  const contoh = require("fs").readFileSync(path.join(__dirname, "..", ".env.example"), "utf8");
+  expect(contoh).toMatch(/^DB_NAME=kosan_mantan_pos$/m);
 });
 
 test("DATABASE_URL online: dipakai development dan production, wajib SSL, seeder dicatat", () => {
@@ -34,7 +36,7 @@ test("DATABASE_URL lokal atau sslmode=disable: tanpa SSL", () => {
 });
 
 test("tes tidak pernah memakai DATABASE_URL", () => {
-  const c = bacaConfig({ DATABASE_URL: "postgresql://u:p@ep-contoh.neon.tech/neondb", DB_NAME: "kosan_mantan_db" });
+  const c = bacaConfig({ DATABASE_URL: "postgresql://u:p@ep-contoh.neon.tech/neondb", DB_NAME: "db_uji" });
   expect(c.test.use_env_variable).toBeUndefined();
-  expect(c.test.database).toBe("kosan_mantan_db_test");
+  expect(c.test.database).toBe("db_uji_test");
 });

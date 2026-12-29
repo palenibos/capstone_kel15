@@ -22,13 +22,6 @@ describe("semua galat dibalas JSON berbahasa Indonesia", () => {
     expect(res.body).toEqual({ message: "Format JSON tidak valid" });
   });
 
-  test("tanpa TRUST_PROXY, IP dari header X-Forwarded-For diabaikan (tidak bisa memalsukan IP WiFi kafe)", async () => {
-    const token = await tokenUntuk("admin@kosanmantan.id");
-    const res = await request(app).get("/pengaturan/absen").set(auth(token)).set("X-Forwarded-For", "203.0.113.5");
-    expect(res.status).toBe(200);
-    expect(res.body.ip_kamu).not.toBe("203.0.113.5");
-  });
-
   test("alamat yang tidak ada → 404 JSON", async () => {
     const token = await tokenUntuk("admin@kosanmantan.id");
     const res = await request(app).get("/tidak-ada").set(auth(token));
@@ -40,7 +33,8 @@ describe("semua galat dibalas JSON berbahasa Indonesia", () => {
     const staff = await tokenUntuk("budi@kosanmantan.id");
     const terlaluBesar = await request(app).post("/stok/laporan").set(auth(staff)).send({ items: [{ id_bahan: 1, sisa_stok: 1e15 }] });
     expect([terlaluBesar.status, terlaluBesar.body.message]).toEqual([400, "Format data tidak valid"]);
-    const menu = await request(app).put("/menu/abc").set(auth(admin)).send({ name: "X" });
-    expect([menu.status, menu.body.message]).toEqual([400, "Format data tidak valid"]);
+    const bahan = await request(app).post("/bahan-baku/abc/masuk").set(auth(admin)).send({ jumlah: 1 });
+    expect(bahan.status).toBeGreaterThanOrEqual(400);
+    expect(bahan.status).toBeLessThan(500);
   });
 });

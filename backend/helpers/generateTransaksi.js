@@ -67,13 +67,10 @@ function pemilihItem(rand, menu) {
 }
 
 // Membuat satu transaksi beserta detail dan pembayarannya. items: [{ menu: { id, price }, jumlah }].
-// Pelanggan, jenis pesanan, kasir, dan metode pembayaran diisi acak dari `rand`.
-function pembuatTransaksi({ rand, pelangganIds, kasirIds }) {
+// Jenis pesanan, kasir, dan metode pembayaran diisi acak dari `rand`.
+function pembuatTransaksi({ rand, kasirIds }) {
   const pilih = (arr) => arr[Math.floor(rand() * arr.length)];
-  const adaPelanggan = pelangganIds.length > 0;
-  return function buat(waktu, { sumber, status }, items) {
-    const idPelanggan =
-      sumber === "website" ? pilih(pelangganIds) : adaPelanggan && rand() < 0.1 ? pilih(pelangganIds) : null;
+  return function buat(waktu, items) {
     const jenis = rand() < 0.6 ? "dine_in" : "take_away";
     const detail = items.map(({ menu: m, jumlah }) => ({
       id_menu: m.id,
@@ -83,40 +80,24 @@ function pembuatTransaksi({ rand, pelangganIds, kasirIds }) {
       catatan_item: null,
     }));
     const subtotal = detail.reduce((s, x) => s + x.subtotal, 0);
-    const potongan = 0;
-    const pajak = Math.round(0.1 * (subtotal - potongan));
-    const total = subtotal - potongan + pajak;
-    const selesai = status === "selesai";
+    const pajak = Math.round(0.1 * subtotal);
+    const total = subtotal + pajak;
 
-    let pembayaran = null;
-    if (selesai) {
-      const r = rand();
-      const metode = r < 0.45 ? "tunai" : r < 0.85 ? "qris" : "debit";
-      let nominal = total;
-      if (metode === "tunai") {
-        const pecahan = rand() < 0.5 ? 5000 : 10000;
-        nominal = Math.ceil(total / pecahan) * pecahan;
-      }
-      pembayaran = {
-        metode_pembayaran: metode,
-        nominal_bayar: nominal,
-        kembalian: nominal - total,
-        status_pembayaran: "lunas",
-        waktu_bayar: waktu,
-      };
+    const r = rand();
+    const metode = r < 0.45 ? "tunai" : r < 0.85 ? "qris" : "debit";
+    let nominal = total;
+    if (metode === "tunai") {
+      const pecahan = rand() < 0.5 ? 5000 : 10000;
+      nominal = Math.ceil(total / pecahan) * pecahan;
     }
 
     return {
       baris: {
-        id_pelanggan: idPelanggan,
-        id_karyawan: selesai ? pilih(kasirIds) : null,
-        id_penukaran: null,
+        id_karyawan: pilih(kasirIds),
         tanggal_waktu: waktu,
-        sumber_pesanan: sumber,
         jenis_pesanan: jenis,
-        status_pesanan: status,
+        status_pesanan: "selesai",
         subtotal,
-        potongan_voucher: potongan,
         pajak_pbjt: pajak,
         total,
         catatan: null,
@@ -124,17 +105,15 @@ function pembuatTransaksi({ rand, pelangganIds, kasirIds }) {
         updatedAt: waktu,
       },
       detail,
-      pembayaran,
+      pembayaran: {
+        metode_pembayaran: metode,
+        nominal_bayar: nominal,
+        kembalian: nominal - total,
+        status_pembayaran: "lunas",
+        waktu_bayar: waktu,
+      },
     };
   };
-}
-
-// Pesanan website yang menunggu pembayaran beberapa menit sebelum `acuan`, untuk contoh alur pesanan.
-function tambahPesananMenunggu(kumpulan, { acuan, buat, pilihItem }) {
-  for (const menit of [20, 12, 5]) {
-    const waktu = new Date(acuan.getTime() - menit * 60 * 1000);
-    kumpulan.push(buat(waktu, { sumber: "website", status: "menunggu_pembayaran" }, pilihItem()));
-  }
 }
 
 // Mengurutkan transaksi menurut waktu lalu memberi id dan nomor transaksi.
@@ -147,18 +126,16 @@ function susunTransaksi(kumpulan) {
     const id = i + 1;
     transaksi.push({ id_transaksi: id, no_transaksi: `TRX-${String(id).padStart(4, "0")}`, ...t.baris });
     for (const d of t.detail) detail.push({ id_transaksi: id, ...d });
-    if (t.pembayaran) pembayaran.push({ id_transaksi: id, ...t.pembayaran });
+    pembayaran.push({ id_transaksi: id, ...t.pembayaran });
   });
   return { transaksi, detail, pembayaran };
 }
 
-function generateTransaksi({ hari, acuan, menu, pelangganIds, kasirIds, tanggalEvent = [], seed }) {
+function generateTransaksi({ hari, acuan, menu, kasirIds, seed }) {
   const rand = mulberry32(seed);
   const acak = (min, maks) => min + Math.floor(rand() * (maks - min + 1));
-  const adaPelanggan = pelangganIds.length > 0;
-  const hariEvent = new Set(tanggalEvent);
   const pilihItem = pemilihItem(rand, menu);
-  const buat = pembuatTransaksi({ rand, pelangganIds, kasirIds });
+  const buat = pembuatTransaksi({ rand, kasirIds });
 
   const hariIni = tanggalWib(acuan);
   const kumpulan = [];
@@ -171,7 +148,6 @@ function generateTransaksi({ hari, acuan, menu, pelangganIds, kasirIds, tanggalE
 
     let jumlah = acak(100, 150);
     if (hariMinggu === 0 || hariMinggu === 6) jumlah *= 1.25;
-    if (hariEvent.has(tanggal)) jumlah *= 1.4;
     if (TANGGAL_GAJIAN.has(Number(tanggal.slice(8, 10)))) jumlah *= 1.15;
 
     let batas = tutup;
@@ -184,12 +160,9 @@ function generateTransaksi({ hari, acuan, menu, pelangganIds, kasirIds, tanggalE
 
     for (let k = 0; k < jumlah; k++) {
       const waktu = new Date(Math.floor((buka + rand() * (batas - buka)) / 1000) * 1000);
-      const sumber = adaPelanggan && rand() < 0.1 ? "website" : "kasir";
-      kumpulan.push(buat(waktu, { sumber, status: "selesai" }, pilihItem()));
+      kumpulan.push(buat(waktu, pilihItem()));
     }
   }
-
-  if (adaPelanggan) tambahPesananMenunggu(kumpulan, { acuan, buat, pilihItem });
 
   return susunTransaksi(kumpulan);
 }
@@ -198,8 +171,6 @@ module.exports = generateTransaksi;
 module.exports.mulberry32 = mulberry32;
 module.exports.TANGGAL_GAJIAN = TANGGAL_GAJIAN;
 module.exports.pembuatTransaksi = pembuatTransaksi;
-module.exports.pemilihItem = pemilihItem;
-module.exports.tambahPesananMenunggu = tambahPesananMenunggu;
 module.exports.susunTransaksi = susunTransaksi;
 module.exports.tanggalWib = tanggalWib;
 module.exports.awalHariWib = awalHariWib;

@@ -4,7 +4,7 @@ require("dotenv").config({ path: path.join(__dirname, "..", ".env"), quiet: true
 const {
   DB_USERNAME = "postgres",
   DB_PASSWORD = "",
-  DB_NAME = "kosan_mantan_db",
+  DB_NAME = "kosan_mantan_pos",
   DB_HOST = "127.0.0.1",
   DB_PORT = "5432",
   DATABASE_URL,

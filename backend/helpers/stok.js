@@ -1,5 +1,8 @@
 const { BahanBaku, RiwayatStok, sequelize } = require("../models");
 
+// Syarat SQL bahan yang perlu direstok: masih dipakai dan stoknya sudah menyentuh batas minimum.
+const BAHAN_PERLU_RESTOK = "status_aktif AND stok_saat_ini <= stok_minimum";
+
 const angka = (v) => (v === null || v === undefined ? v : Number(v));
 
 // Status bahan: habis (0), menipis (<= minimum), aman.
@@ -138,4 +141,4 @@ async function cekStokPesanan(baris, transaction) {
   }
 }
 
-module.exports = { statusBahan, formatBahan, ubahStok, perbaruiKetersediaanMenu, kurangiStokDariTransaksi, sisaPorsiMenu, cekStokPesanan, angka };
+module.exports = { BAHAN_PERLU_RESTOK, statusBahan, formatBahan, ubahStok, perbaruiKetersediaanMenu, kurangiStokDariTransaksi, sisaPorsiMenu, cekStokPesanan, angka };

@@ -1,7 +1,7 @@
 // Penanganan error terpusat. Controller melempar { name, message? } dengan name:
 // BadRequest (400), Unauthorized (401), Forbidden (403), NotFound (404).
 // Pesan bila dua permintaan bersamaan sama-sama lolos cek unik dan ditolak index database.
-const PESAN_UNIK = { email: "Email sudah terdaftar", username: "Username sudah dipakai", no_hp: "Nomor HP sudah terdaftar" };
+const PESAN_UNIK = { email: "Email sudah terdaftar", username: "Username sudah dipakai" };
 
 const STATUS = {
   BadRequest: [400, "Permintaan tidak valid"],

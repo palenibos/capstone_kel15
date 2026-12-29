@@ -1,12 +1,12 @@
 const { sequelize } = require("../../models");
 const tanggalWib = require("../../helpers/tanggalWib");
 const { sekarang } = require("../../helpers/waktu");
-const { DIBAYAR, TANGGAL, JAM, persen } = require("../../helpers/penjualan");
-const { geserTanggal: geser, seninDari, tanggalValid } = require("../../helpers/presensi");
+const { TANGGAL, JAM, persen } = require("../../helpers/penjualan");
+const { geserTanggal: geser, seninDari, tanggalValid } = require("../../helpers/tanggal");
 
 const PERIODE = ["harian", "mingguan", "bulanan"];
 const METODE = ["tunai", "qris", "debit"];
-const KOLOM = ["transaksi", "pendapatan", "subtotal", "potongan_voucher", "pajak_pbjt"];
+const KOLOM = ["transaksi", "pendapatan", "subtotal", "pajak_pbjt"];
 
 // Baris rincian sebagai [hari ke-a, hari ke-b] dari awal periode. Harian dirinci per jam.
 const KELOMPOK = {
@@ -103,12 +103,12 @@ class LaporanController {
         pembanding.selesai = lebihAwal(pembanding.selesai, geser(pembanding.mulai, selisihHari(mulai, sampai)));
       }
 
-      const syarat = `${DIBAYAR} AND ${TANGGAL} BETWEEN :dari AND :sampai`;
+      const syarat = `${TANGGAL} BETWEEN :dari AND :sampai`;
       const [perTanggal, perJam, perMetode, perMenu] = await Promise.all([
         pilih(
           `SELECT to_char(${TANGGAL}, 'YYYY-MM-DD') AS tanggal, count(*)::int AS transaksi,
                   sum(t.total)::bigint AS pendapatan, sum(t.subtotal)::bigint AS subtotal,
-                  sum(t.potongan_voucher)::bigint AS potongan_voucher, sum(t.pajak_pbjt)::bigint AS pajak_pbjt
+                  sum(t.pajak_pbjt)::bigint AS pajak_pbjt
            FROM transaksi t WHERE ${syarat} GROUP BY 1`,
           { dari: pembanding.mulai, sampai }
         ),
@@ -120,8 +120,8 @@ class LaporanController {
             )
           : [],
         pilih(
-          `SELECT coalesce(p.metode_pembayaran::text, 'lainnya') AS metode, count(*)::int AS transaksi, sum(t.total)::bigint AS pendapatan
-           FROM transaksi t LEFT JOIN pembayaran p ON p.id_transaksi = t.id_transaksi
+          `SELECT p.metode_pembayaran::text AS metode, count(*)::int AS transaksi, sum(t.total)::bigint AS pendapatan
+           FROM transaksi t JOIN pembayaran p ON p.id_transaksi = t.id_transaksi
            WHERE ${syarat} GROUP BY 1`,
           { dari: mulai, sampai }
         ),
@@ -140,8 +140,6 @@ class LaporanController {
       const ini = jumlahkan(perTanggal, mulai, sampai);
       const lalu = jumlahkan(perTanggal, pembanding.mulai, pembanding.selesai);
       const metodeAda = Object.fromEntries(perMetode.map((m) => [m.metode, m]));
-      // "lainnya" hanya muncul bila ada transaksi dibayar tanpa catatan pembayaran.
-      const daftarMetode = metodeAda.lainnya ? [...METODE, "lainnya"] : METODE;
 
       res.status(200).json({
         periode,
@@ -155,11 +153,10 @@ class LaporanController {
           transaksi: banding(ini.transaksi, lalu.transaksi),
           rata_rata: banding(rata(ini), rata(lalu)),
           subtotal: banding(ini.subtotal, lalu.subtotal),
-          potongan_voucher: banding(ini.potongan_voucher, lalu.potongan_voucher),
           pajak_pbjt: banding(ini.pajak_pbjt, lalu.pajak_pbjt),
         },
         rincian: periode === "harian" ? rincianPerJam(perJam, mulai, pembanding.mulai) : rincianPerTanggal(periode, perTanggal, mulai, sampai, pembanding),
-        metode_pembayaran: daftarMetode.map((metode) => {
+        metode_pembayaran: METODE.map((metode) => {
           const pendapatan = Number(metodeAda[metode]?.pendapatan || 0);
           return { metode, transaksi: metodeAda[metode]?.transaksi || 0, pendapatan, porsi: porsi(pendapatan, ini.pendapatan) };
         }),

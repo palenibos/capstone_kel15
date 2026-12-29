@@ -2,7 +2,7 @@
 // Fungsi murni: tidak menyentuh database dan tidak membaca jam sistem. Penjelasan lengkap ada di
 // data/kaggle/README.md.
 
-const { mulberry32, pembuatTransaksi, pemilihItem, tambahPesananMenunggu, susunTransaksi, tanggalWib, awalHariWib } = require("./generateTransaksi");
+const { mulberry32, pembuatTransaksi, susunTransaksi, tanggalWib, awalHariWib } = require("./generateTransaksi");
 
 const HARI = 24 * 3600 * 1000;
 const GESER_JAM = 90 * 60 * 1000; // jam buka dataset 06.30 -> 08.00 WIB
@@ -21,7 +21,7 @@ function bacaCsv(teks) {
 }
 
 // csv: isi file dataset; pemetaan: { product_type: nama menu }; menu: [{ id, name, price }] dari database.
-function imporKaggle({ csv, pemetaan, acuan, menu, pelangganIds, kasirIds, seed }) {
+function imporKaggle({ csv, pemetaan, acuan, menu, kasirIds, seed }) {
   const menuPerNama = new Map(menu.map((m) => [m.name, m]));
   const tidakAda = [...new Set(Object.values(pemetaan))].filter((n) => !menuPerNama.has(n));
   if (tidakAda.length) throw new Error(`Menu di pemetaan tidak ada di database: ${tidakAda.join(", ")}`);
@@ -44,8 +44,7 @@ function imporKaggle({ csv, pemetaan, acuan, menu, pelangganIds, kasirIds, seed 
   }
 
   const rand = mulberry32(seed);
-  const buat = pembuatTransaksi({ rand, pelangganIds, kasirIds });
-  const adaPelanggan = pelangganIds.length > 0;
+  const buat = pembuatTransaksi({ rand, kasirIds });
   const kumpulan = [];
   const urut = [...pesanan.keys()].sort();
   for (const kunci of urut) {
@@ -54,11 +53,9 @@ function imporKaggle({ csv, pemetaan, acuan, menu, pelangganIds, kasirIds, seed 
     const waktu = new Date(awalHariWib(tanggal) + geser + (h * 3600 + m * 60 + d) * 1000 + GESER_JAM);
     if (waktu > acuan) continue; // hari ini: hanya sampai jam sekarang
     const items = [...pesanan.get(kunci)].map(([nama, jumlah]) => ({ menu: menuPerNama.get(nama), jumlah }));
-    const sumber = adaPelanggan && rand() < 0.1 ? "website" : "kasir";
-    kumpulan.push(buat(waktu, { sumber, status: "selesai" }, items));
+    kumpulan.push(buat(waktu, items));
   }
 
-  if (adaPelanggan) tambahPesananMenunggu(kumpulan, { acuan, buat, pilihItem: pemilihItem(rand, menu) });
   return { ...susunTransaksi(kumpulan), geser_hari: Math.round(geser / HARI) };
 }
 

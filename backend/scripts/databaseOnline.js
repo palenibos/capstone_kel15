@@ -1,7 +1,9 @@
 // Alat bantu database online (mis. Neon untuk deploy Vercel). Hanya berjalan bila DATABASE_URL diisi,
 // agar database lokal tidak tersentuh tanpa sengaja.
-//   node scripts/databaseOnline.js cek        pastikan DATABASE_URL ada, tampilkan host tujuan
+//   node scripts/databaseOnline.js cek        pastikan DATABASE_URL ada dan isinya bukan versi lama aplikasi
 //   node scripts/databaseOnline.js kosongkan  hapus semua tabel dan tipe enum di schema public
+const fs = require("fs");
+const path = require("path");
 const { Sequelize } = require("sequelize");
 
 const KOSONGKAN = `
@@ -25,6 +27,16 @@ function hostTujuan(url) {
   }
 }
 
+// Migrasi yang tercatat di database tetapi tidak ada di folder migrations/: databasenya berisi versi lain
+// aplikasi ini (mis. versi lengkap sebelum ruang lingkup difokuskan), jadi tidak bisa langsung dilanjutkan.
+async function migrasiAsing(sequelize) {
+  const [[{ ada }]] = await sequelize.query(`SELECT to_regclass('public."SequelizeMeta"') IS NOT NULL AS ada`);
+  if (!ada) return [];
+  const milikKami = fs.readdirSync(path.join(__dirname, "..", "migrations"));
+  const [rows] = await sequelize.query(`SELECT name FROM "SequelizeMeta" ORDER BY name`);
+  return rows.map((r) => r.name).filter((n) => !milikKami.includes(n));
+}
+
 async function main(perintah) {
   const url = process.env.DATABASE_URL;
   if (!url) {
@@ -37,13 +49,19 @@ async function main(perintah) {
     process.exit(1);
   }
   console.log(`Database tujuan: ${hostTujuan(url)}`);
-  if (perintah === "cek") return;
-  if (perintah !== "kosongkan") {
+  if (!["cek", "kosongkan"].includes(perintah)) {
     console.error(`Perintah tidak dikenal: ${perintah}`);
     process.exit(1);
   }
   const sequelize = new Sequelize(url, config);
   try {
+    if (perintah === "cek") {
+      if ((await migrasiAsing(sequelize)).length === 0) return;
+      console.error("Database ini masih berisi versi lama aplikasi, strukturnya berbeda.");
+      console.error("Kosongkan dan isi ulang dengan: npm run db:online:ulang (semua data di database itu diganti data awal).");
+      process.exitCode = 1;
+      return;
+    }
     await sequelize.query(KOSONGKAN);
     console.log("Semua tabel di database online dihapus.");
   } finally {

@@ -52,50 +52,5 @@
     "role": "staff_operasional",
     "phoneNumber": "081200000006",
     "address": "Depok"
-  },
-  {
-    "username": "rizky",
-    "fullName": "Rizky Ramadhan",
-    "email": "rizky@gmail.com",
-    "password": "password123",
-    "role": "customer",
-    "phoneNumber": "081300000001",
-    "address": "Depok"
-  },
-  {
-    "username": "salsa",
-    "fullName": "Salsa Amelia",
-    "email": "salsa@gmail.com",
-    "password": "password123",
-    "role": "customer",
-    "phoneNumber": "081300000002",
-    "address": "Depok"
-  },
-  {
-    "username": "fajar",
-    "fullName": "Fajar Nugroho",
-    "email": "fajar@gmail.com",
-    "password": "password123",
-    "role": "customer",
-    "phoneNumber": "081300000003",
-    "address": "Jakarta Selatan"
-  },
-  {
-    "username": "nadia",
-    "fullName": "Nadia Putri",
-    "email": "nadia@gmail.com",
-    "password": "password123",
-    "role": "customer",
-    "phoneNumber": "081300000004",
-    "address": "Depok"
-  },
-  {
-    "username": "yoga",
-    "fullName": "Yoga Prasetyo",
-    "email": "yoga@gmail.com",
-    "password": "password123",
-    "role": "customer",
-    "phoneNumber": "081300000005",
-    "address": "Bogor"
   }
 ]

@@ -19,7 +19,7 @@ const csv = [
   "6,2023-06-30,20:00:00,1,8,Hell's Kitchen,40,3.75,Coffee,Barista Espresso,Latte",
 ].join("\n");
 // 2026-12-04 12.00 WIB
-const dasar = { csv, pemetaan, acuan: new Date("2026-12-04T05:00:00Z"), menu, pelangganIds: [], kasirIds: [7, 8], seed: 1 };
+const dasar = { csv, pemetaan, acuan: new Date("2026-12-04T05:00:00Z"), menu, kasirIds: [7, 8], seed: 1 };
 const wib = (d) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
 
 test("baris dengan tanggal dan jam sama digabung menjadi satu transaksi", () => {
@@ -30,7 +30,7 @@ test("baris dengan tanggal dan jam sama digabung menjadi satu transaksi", () => 
     expect.objectContaining({ id_menu: 1, jumlah: 2, harga_satuan: 24000, subtotal: 48000 }),
     expect.objectContaining({ id_menu: 3, jumlah: 2, harga_satuan: 20000, subtotal: 40000 }),
   ]);
-  expect(transaksi[0]).toMatchObject({ subtotal: 88000, pajak_pbjt: 8800, total: 96800, status_pesanan: "selesai", sumber_pesanan: "kasir" });
+  expect(transaksi[0]).toMatchObject({ subtotal: 88000, pajak_pbjt: 8800, total: 96800, status_pesanan: "selesai" });
 });
 
 test("produk tanpa padanan menu tidak diimpor", () => {
@@ -60,12 +60,6 @@ test("hasil identik untuk masukan yang sama dan pembayaran lengkap", () => {
     expect(p.status_pembayaran).toBe("lunas");
   }
   expect(transaksi.every((t) => [7, 8].includes(t.id_karyawan))).toBe(true);
-});
-
-test("pesanan website menunggu pembayaran ditambahkan bila ada pelanggan", () => {
-  const { transaksi } = imporKaggle({ ...dasar, pelangganIds: [1, 2] });
-  expect(transaksi.filter((t) => t.status_pesanan === "menunggu_pembayaran")).toHaveLength(3);
-  expect(transaksi.map((t) => t.id_transaksi)).toEqual(transaksi.map((_, i) => i + 1));
 });
 
 test("menolak pemetaan ke menu yang tidak ada dan dataset yang rusak", () => {

@@ -1,28 +1,25 @@
 const { Op } = require("sequelize");
-const { User, Karyawan, Pelanggan, RiwayatRole, sequelize } = require("../../models");
+const { User, Karyawan, RiwayatRole, sequelize } = require("../../models");
 const { ROLE_INTERNAL, JABATAN_BAWAAN, formatPengguna, teks, wajib, cekPassword, cekUnik } = require("../../helpers/pengguna");
 
 const PESAN_ROLE = "Role harus admin, kasir, atau staff_operasional";
 
 async function cariPengguna(id, transaction) {
   if (!Number.isInteger(Number(id))) throw { name: "NotFound" };
-  const user = await User.findByPk(id, { include: [Karyawan, Pelanggan], transaction });
+  const user = await User.findByPk(id, { include: [Karyawan], transaction });
   if (!user) throw { name: "NotFound" };
   return user;
 }
 
-// Karyawan non-admin wajib punya baris karyawan (untuk presensi).
-async function pastikanKaryawan(user, role, { jabatan, jam_masuk_jadwal } = {}, transaction) {
+// Kasir dan staff operasional wajib punya baris karyawan (transaksi mencatat kasirnya lewat tabel ini).
+async function pastikanKaryawan(user, role, jabatan, transaction) {
   if (role === "admin" && !user.Karyawan) return;
   const [baris] = await Karyawan.findOrCreate({
     where: { id_pengguna: user.id },
-    defaults: { jabatan: jabatan || JABATAN_BAWAAN[role] || null, jam_masuk_jadwal: jam_masuk_jadwal || "08:00" },
+    defaults: { jabatan: jabatan || JABATAN_BAWAAN[role] || null },
     transaction,
   });
-  const ubah = {};
-  if (jabatan !== undefined) ubah.jabatan = jabatan;
-  if (jam_masuk_jadwal !== undefined) ubah.jam_masuk_jadwal = jam_masuk_jadwal;
-  if (Object.keys(ubah).length) await baris.update(ubah, { transaction });
+  if (jabatan !== undefined) await baris.update({ jabatan }, { transaction });
 }
 
 async function jumlahAdminAktifSelain(id, transaction) {
@@ -42,7 +39,7 @@ class PenggunaController {
         const pola = `%${cari}%`;
         where[Op.or] = [{ fullName: { [Op.iLike]: pola } }, { username: { [Op.iLike]: pola } }, { email: { [Op.iLike]: pola } }];
       }
-      const users = await User.findAll({ where, include: [Karyawan, Pelanggan], order: [["id", "ASC"]] });
+      const users = await User.findAll({ where, include: [Karyawan], order: [["id", "ASC"]] });
       res.status(200).json(users.map(formatPengguna));
     } catch (error) {
       next(error);
@@ -84,9 +81,7 @@ class PenggunaController {
           },
           { transaction }
         );
-        if (body.role !== "admin") {
-          await pastikanKaryawan(user, body.role, { jabatan: teks(body.jabatan) || undefined, jam_masuk_jadwal: body.jam_masuk_jadwal || undefined }, transaction);
-        }
+        if (body.role !== "admin") await pastikanKaryawan(user, body.role, teks(body.jabatan) || undefined, transaction);
         return user.id;
       });
 
@@ -96,16 +91,12 @@ class PenggunaController {
     }
   }
 
-  // PUT /users/:id — ubah data akun internal. Role diubah lewat PATCH /users/:id/role.
+  // PUT /users/:id — ubah data akun. Role diubah lewat PATCH /users/:id/role.
   static async ubah(req, res, next) {
     try {
       const body = req.body ?? {};
       await sequelize.transaction(async (transaction) => {
         const user = await cariPengguna(req.params.id, transaction);
-        if (user.role === "customer") {
-          throw { name: "Forbidden", message: "Data customer hanya dapat diubah oleh customer" };
-        }
-
         const ubah = {};
         for (const kolom of ["fullName", "username", "phoneNumber", "address"]) {
           if (body[kolom] !== undefined) ubah[kolom] = teks(body[kolom]);
@@ -120,9 +111,7 @@ class PenggunaController {
         await cekUnik({ email: ubah.email, username: ubah.username }, user.id, transaction);
         await user.update(ubah, { transaction });
 
-        if (body.jabatan !== undefined || body.jam_masuk_jadwal !== undefined) {
-          await pastikanKaryawan(user, user.role, { jabatan: body.jabatan, jam_masuk_jadwal: body.jam_masuk_jadwal }, transaction);
-        }
+        if (body.jabatan !== undefined) await pastikanKaryawan(user, user.role, body.jabatan, transaction);
       });
       res.status(200).json(formatPengguna(await cariPengguna(req.params.id)));
     } catch (error) {
@@ -159,7 +148,6 @@ class PenggunaController {
 
       await sequelize.transaction(async (transaction) => {
         const user = await cariPengguna(req.params.id, transaction);
-        if (user.role === "customer") throw { name: "BadRequest", message: "Role customer tidak dapat diubah" };
         if (user.role === role) return;
         if (user.role === "admin" && (await jumlahAdminAktifSelain(user.id, transaction)) === 0) {
           throw { name: "BadRequest", message: "Minimal harus ada satu admin aktif" };
@@ -168,7 +156,7 @@ class PenggunaController {
         const roleLama = user.role;
         await user.update({ role }, { transaction });
         // Jabatan lama (mis. "Kasir") tidak cocok lagi: pakai jabatan bawaan role baru.
-        await pastikanKaryawan(user, role, { jabatan: JABATAN_BAWAAN[role] }, transaction);
+        await pastikanKaryawan(user, role, JABATAN_BAWAAN[role], transaction);
         await RiwayatRole.create(
           { id_pengguna: user.id, role_lama: roleLama, role_baru: role, diubah_oleh: req.user.id, waktu: new Date() },
           { transaction }

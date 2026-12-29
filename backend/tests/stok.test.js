@@ -27,20 +27,15 @@ afterAll(async () => {
   await sequelize.close();
 });
 
-describe("menu dan kategori (publik)", () => {
-  test("GET /categories membalas 4 kategori", async () => {
-    const res = await request(app).get("/categories");
-    expect(res.body.map((c) => c.name)).toEqual(["Espresso Based", "Manual Brew", "Artisan Coffee & Non-Coffee", "Camilan"]);
-  });
-
+describe("daftar menu untuk POS", () => {
   test("GET /menu menyertakan kategori dan status tersedia, bisa difilter dan dicari", async () => {
-    const semua = (await request(app).get("/menu")).body;
+    const semua = (await request(app).get("/menu").set(auth(kasir))).body;
     expect(semua[0]).toMatchObject({ name: "Kopi Kenangan Mantan (Signature)", isAvailable: true, Category: { name: "Espresso Based" } });
-    const camilan = (await request(app).get("/menu?kategori=Camilan")).body;
+    const camilan = (await request(app).get("/menu?kategori=Camilan").set(auth(kasir))).body;
     expect(camilan.map((m) => m.name).sort()).toEqual(["Churros", "Tahu Aci", "Tahu Bakso"]);
-    const artisan = (await request(app).get(`/menu?kategori=${encodeURIComponent("Artisan Coffee & Non-Coffee")}`)).body;
+    const artisan = (await request(app).get(`/menu?kategori=${encodeURIComponent("Artisan Coffee & Non-Coffee")}`).set(auth(kasir))).body;
     expect(artisan.map((m) => m.name).sort()).toEqual(["Caramel Macchiato Velvet", "Dark Choco Hazelnut", "Mariposa"]);
-    const americano = (await request(app).get("/menu?cari=americano")).body;
+    const americano = (await request(app).get("/menu?cari=americano").set(auth(kasir))).body;
     expect(americano.map((m) => m.name).sort()).toEqual(["Americano / Long Black", "Flavour Americano"]);
   });
 });
@@ -87,7 +82,7 @@ describe("staff operasional: lapor stok", () => {
     await request(app).post("/stok/laporan").set(auth(staff)).send({ items: [{ id_bahan: id, sisa_stok: 0 }] });
     expect(await tersedia("Churros")).toBe(false);
     expect(await tersedia("Tahu Aci")).toBe(true);
-    const menu = (await request(app).get("/menu?cari=churros")).body;
+    const menu = (await request(app).get("/menu?cari=churros").set(auth(kasir))).body;
     expect(menu[0].isAvailable).toBe(false);
 
     const res = await request(app).post(`/bahan-baku/${id}/masuk`).set(auth(admin)).send({ jumlah: 30, keterangan: "Supplier Makanan Beku" });

@@ -27,16 +27,13 @@ module.exports = {
   async up(queryInterface) {
     const q = queryInterface.sequelize;
     const [menu] = await q.query(`SELECT id, name, price FROM "Cuisines" ORDER BY id`);
-    const [pelanggan] = await q.query(`SELECT id_pelanggan FROM pelanggan ORDER BY id_pelanggan`);
     const [kasir] = await q.query(
       `SELECT k.id_karyawan FROM karyawan k JOIN "Users" u ON u.id = k.id_pengguna WHERE u.role = 'kasir' ORDER BY k.id_karyawan`
     );
-    const [event] = await q.query(`SELECT to_char(tanggal, 'YYYY-MM-DD') AS tanggal FROM event`);
 
     const umum = {
       acuan: new Date(),
       menu,
-      pelangganIds: pelanggan.map((p) => p.id_pelanggan),
       kasirIds: kasir.map((k) => k.id_karyawan),
       seed: SEED,
     };
@@ -47,7 +44,7 @@ module.exports = {
             csv: fs.readFileSync(path.join(KAGGLE, "coffee-shop-sales-hells-kitchen.csv"), "utf8"),
             pemetaan: JSON.parse(fs.readFileSync(path.join(KAGGLE, "pemetaan-menu.json"), "utf8")).menu,
           })
-        : generateTransaksi({ ...umum, hari: Number(process.env.SEED_DAYS || 90), tanggalEvent: event.map((e) => e.tanggal) });
+        : generateTransaksi({ ...umum, hari: Number(process.env.SEED_DAYS || 90) });
 
     const stempel = (rows) => rows.map((r) => ({ ...r, createdAt: r.createdAt ?? r.waktu_bayar, updatedAt: r.updatedAt ?? r.waktu_bayar }));
     const waktuTransaksi = Object.fromEntries(transaksi.map((t) => [t.id_transaksi, t.tanggal_waktu]));
