@@ -1,16 +1,20 @@
 # SIM Operasional Kosan Mantan Coffee
 
-Sistem informasi operasional kedai kopi Kosan Mantan Coffee: pemesanan lewat website, kasir (POS), stok bahan baku, poin loyalty, presensi dan denda karyawan, laporan penjualan, serta prediksi menu dan forecasting penjualan. Satu repo berisi tiga aplikasi:
+Sistem informasi operasional kedai kopi Kosan Mantan Coffee yang berfokus pada tiga hal: **kasir (POS)**, **stok bahan baku (inventory)**, dan **forecasting penjualan**. Setiap penjualan mengurangi stok lewat resep, riwayat penjualan melatih model, dan hasil perkiraannya dipakai untuk menentukan bahan yang perlu direstok.
+
+Batas fitur, role, ERD, dan keterbatasannya ada di [`docs/RUANG-LINGKUP.md`](docs/RUANG-LINGKUP.md).
+
+Satu repo berisi tiga aplikasi:
 
 | Folder | Isi | Teknologi | Port |
 |---|---|---|---|
 | `backend/` | REST API, daftar endpoint ada di [`backend/README.md`](backend/README.md) | Node.js, Express, Sequelize, PostgreSQL | 3000 |
-| `frontend/` | Website customer dan halaman internal (admin, kasir, staff operasional) | React, Vite, Tailwind | 5173 |
+| `frontend/` | Halaman admin, kasir, dan staff operasional | React, Vite, Tailwind | 5173 |
 | `analytics/` | Prediksi menu, forecasting penjualan, evaluasi model | Python, FastAPI, pandas, scikit-learn | 8000 |
 
 Anggota kelompok yang baru pertama kali menjalankan project ini bisa langsung mengikuti [`PANDUAN-UJI-COBA.md`](PANDUAN-UJI-COBA.md) (langkah menjalankan di Windows, akun uji coba, dan skenario uji akses). Cara meng-online-kan aplikasi ke Vercel ada di [`DEPLOY-VERCEL.md`](DEPLOY-VERCEL.md).
 
-Project ini dikembangkan dari contoh aplikasi RestoApp. Riwayat commit kedua project lama (`js-backend-2026` dan `introduction-fe-react`) tetap tersimpan di repo ini.
+Project ini dikembangkan dari contoh aplikasi RestoApp. Riwayat pengerjaan kelompok sebelum scope difokuskan, beserta versi lengkapnya, tersimpan di repo `capstone_project_kelompok15`.
 
 ## Prasyarat
 
@@ -35,6 +39,8 @@ Project ini dikembangkan dari contoh aplikasi RestoApp. Riwayat commit kedua pro
 
    Isi `backend/.env`: `JWT_SECRET`, serta koneksi PostgreSQL (`DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_HOST`, `DB_PORT`). Pengguna PostgreSQL perlu hak membuat database.
 
+   Biarkan `DB_NAME=kosan_mantan_pos`. Jangan menyalin `.env` dari repo `capstone_project_kelompok15`: databasenya (`kosan_mantan_db`) berbeda struktur, dan `db:reset` akan menghapusnya.
+
 3. Buat database, tabel, dan data contoh:
 
    ```bash
@@ -49,7 +55,7 @@ Project ini dikembangkan dari contoh aplikasi RestoApp. Riwayat commit kedua pro
 
    Riwayat transaksi contoh diambil dari dataset publik Coffee Shop Sales (181 hari, berakhir di hari perintah ini dijalankan) karena data asli kafe tidak boleh disebarluaskan. Penjelasannya ada di [`backend/data/kaggle/README.md`](backend/data/kaggle/README.md). Jalankan ulang `db:reset` sebelum demo bila sudah lewat beberapa hari.
 
-4. Pasang service analitik (cukup sekali). Service ini dipakai tombol "Perbarui" di dashboard dan pembaruan otomatis tiap malam. Dari folder `analytics` (Windows PowerShell):
+4. Pasang service analitik (cukup sekali). Service ini dipakai tombol "Perbarui" di halaman Forecasting dan pembaruan otomatis tiap malam. Dari folder `analytics` (Windows PowerShell):
 
    ```bash
    python -m venv .venv
@@ -80,7 +86,6 @@ Akun awal ada di `backend/data/users.json`, semuanya berpassword `password123`:
 | Admin | admin@kosanmantan.id |
 | Kasir | andi@kosanmantan.id, citra@kosanmantan.id |
 | Staff operasional | budi@kosanmantan.id, dewi@kosanmantan.id, eko@kosanmantan.id |
-| Customer | rizky@gmail.com, salsa@gmail.com, fajar@gmail.com, nadia@gmail.com, yoga@gmail.com |
 
 Bila memperbarui kode tanpa `db:reset`, jalankan migrasi baru dengan `npm --prefix backend run db:migrate` (data tidak terhapus). Perubahan data contoh (misalnya daftar menu) baru masuk setelah `db:reset`.
 
@@ -101,8 +106,7 @@ Tes service analitik dijalankan dari folder `analytics` (lihat [`analytics/READM
 | `PORT` | `backend/.env` | Port backend (default 3000) |
 | `JWT_SECRET` | `backend/.env` | Kunci untuk menandatangani token login |
 | `JWT_EXPIRES_IN` | `backend/.env` | Masa berlaku token login (default `1d`; contoh lain `12h`, `7d`) |
-| `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_HOST`, `DB_PORT` | `backend/.env` | Koneksi PostgreSQL (default nama database `kosan_mantan_db`) |
-| `TRUST_PROXY` | `backend/.env` | Kosongkan bila backend diakses langsung. Bila di belakang reverse proxy (hosting), isi jumlah proxy (biasanya `1`) agar aturan absen dari WiFi kafe membaca IP asli perangkat. Jangan mengisi nilai yang lebih besar dari jumlah proxy sebenarnya, karena IP bisa dipalsukan lewat header `X-Forwarded-For` |
+| `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_HOST`, `DB_PORT` | `backend/.env` | Koneksi PostgreSQL (default nama database `kosan_mantan_pos`) |
 | `VITE_API_URL` | `frontend/.env` | Alamat backend yang dipanggil frontend |
 | `ANALYTICS_URL` | `backend/.env` | Alamat service analitik (default `http://localhost:8000`) |
 | `ANALYTICS_CRON` | `backend/.env` | Jadwal pembaruan model otomatis dalam WIB (default `30 0 * * *`, isi `off` untuk mematikan) |

@@ -15,7 +15,7 @@ Seeder `20261123100004-transaksi-seed.js` membaca file ini lewat `helpers/imporK
 3. **Harga.** Memakai harga menu Kosan Mantan (rupiah), bukan harga dolar dari dataset. Jumlah porsi (`transaction_qty`) tetap.
 4. **Tanggal.** Digeser agar hari terakhir dataset (30 Juni 2023) jatuh pada hari ini, sehingga data selalu berakhir di hari `db:reset` dijalankan. Urutan hari tetap, tetapi hari dalam minggu dan tanggal dalam bulan ikut bergeser.
 5. **Jam.** Ditambah 1,5 jam (06.30–20.59 menjadi 08.00–22.29) agar sesuai jam buka kafe. Untuk hari ini, transaksi setelah jam sekarang tidak diimpor.
-6. **Data pelengkap.** Dataset tidak memuat kasir, pelanggan, jenis pesanan, atau metode pembayaran. Bagian ini diisi acak dengan seed tetap, dengan proporsi yang sama seperti data contoh (`helpers/generateTransaksi.js`).
+6. **Data pelengkap.** Dataset tidak memuat kasir, jenis pesanan, atau metode pembayaran. Bagian ini diisi acak dengan seed tetap, dengan proporsi yang sama seperti data contoh (`helpers/generateTransaksi.js`).
 
 Hasilnya sekitar 37 ribu transaksi selama 181 hari, rata-rata 205 transaksi per hari, naik dari sekitar 140 per hari (bulan pertama) ke 296 per hari (bulan terakhir).
 

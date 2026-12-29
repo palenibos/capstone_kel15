@@ -1,6 +1,6 @@
 # Rancangan: Memfokuskan scope ke POS, inventory, dan forecasting
 
-Tanggal: 29 Desember 2026 · Repo: `capstone_kel15` · Branch: `fitur/fokus-scope` · Status: menunggu persetujuan
+Tanggal: 29 Desember 2026 · Repo: `capstone_kel15` · Branch: `fitur/fokus-scope` · Status: disetujui dan dikerjakan 29 Desember 2026
 
 Repo `capstone_project_kelompok15` tetap utuh sebagai versi lengkap dan tidak diubah oleh pekerjaan ini.
 

@@ -8,7 +8,9 @@ Hasil akhirnya: tiga project Vercel dari satu repo, ditambah satu database onlin
 |---|---|---|---|
 | `kosanmantan-analitik` | `analytics` | FastAPI | Prediksi menu dan forecasting (Python) |
 | `kosanmantan-api` | `backend` | Express | REST API, jadwal pembaruan model tiap malam |
-| `kosanmantan` | `frontend` | Vite | Website yang dibuka pengguna |
+| `kosanmantan` | `frontend` | Vite | Halaman yang dibuka admin, kasir, dan staff |
+
+**Sudah pernah meng-online-kan versi lengkap dari repo `capstone_project_kelompok15`?** Tidak perlu membuat project baru. Langsung ke bagian [Memindahkan project Vercel yang sudah ada](#memindahkan-project-vercel-yang-sudah-ada).
 
 Nama project boleh lain. Kalau nama sudah dipakai orang, Vercel menambahkan akhiran, jadi **selalu salin alamat asli** dari halaman project (bagian *Domains*).
 
@@ -44,10 +46,10 @@ Jangan simpan kunci-kunci ini di repo.
 
 ## 3. Isi database dari laptop
 
-Langkah ini membuat tabel serta mengisi akun, menu, stok, transaksi 181 hari, presensi, dan jadwal shift ke database Neon:
+Langkah ini membuat tabel serta mengisi akun, menu, resep, stok, dan transaksi 181 hari ke database Neon. Sesuaikan alamat folder dengan tempat repo ini di laptop:
 
 ```powershell
-cd C:\capstone\capstone_project_kelompok15
+cd C:\capstone\capstone_kel15
 ```
 
 ```powershell
@@ -82,7 +84,7 @@ Remove-Item Env:DATABASE_URL
 
 ## 4. Deploy service analitik
 
-1. Di Vercel, klik **Add New… → Project**, lalu **Import** repo `capstone_project_kelompok15`. Kalau repo tidak muncul, klik *Adjust GitHub App Permissions* dan beri akses ke repo ini.
+1. Di Vercel, klik **Add New… → Project**, lalu **Import** repo `capstone_kel15`. Kalau repo tidak muncul, klik *Adjust GitHub App Permissions* dan beri akses ke repo ini.
 2. Atur:
    - **Project Name:** `kosanmantan-analitik`
    - **Root Directory:** klik *Edit*, pilih `analytics`
@@ -113,9 +115,8 @@ Remove-Item Env:DATABASE_URL
    | `ANALYTICS_URL` | alamat service analitik dari langkah 4, tanpa garis miring di akhir |
    | `ANALYTICS_TOKEN` | kunci yang **sama persis** dengan di langkah 4 |
    | `CRON_SECRET` | kunci dari langkah 1 |
-   | `TRUST_PROXY` | `1` |
 
-4. **Deploy**. Salin alamatnya, misalnya `https://kosanmantan-api.vercel.app`. Buka `alamat/menu`. Hasilnya harus daftar menu dalam format JSON.
+4. **Deploy**. Salin alamatnya, misalnya `https://kosanmantan-api.vercel.app`. Buka alamat itu di browser. Hasilnya harus tulisan `Hello, World!`.
 
 ## 6. Deploy frontend
 
@@ -130,12 +131,12 @@ Remove-Item Env:DATABASE_URL
    |---|---|
    | `VITE_API_URL` | alamat backend dari langkah 5, tanpa garis miring di akhir |
 
-4. **Deploy**. Alamat project ini, misalnya `https://kosanmantan.vercel.app`, adalah alamat website yang dibagikan ke pengguna.
+4. **Deploy**. Alamat project ini, misalnya `https://kosanmantan.vercel.app`, adalah alamat yang dibagikan ke pengguna.
 
 ## 7. Uji hasilnya
 
 1. Buka alamat frontend dan login sebagai `admin` / `password123`. Daftar akun lain ada di [`PANDUAN-UJI-COBA.md`](PANDUAN-UJI-COBA.md).
-2. Di Dashboard, tekan **Perbarui** sekali untuk melatih prediksi pertama kali.
+2. Di halaman **Forecasting**, tekan **Perbarui** sekali untuk melatih prediksi pertama kali.
 3. Buka beberapa halaman lalu tekan **F5**. Halaman harus tetap tampil, tidak berubah menjadi 404.
 4. Cek jadwal malam: di project `kosanmantan-api`, buka **Settings → Cron Jobs**. Harus ada `/jadwal/analitik-malam`. Tombol **Run** di sana bisa dipakai untuk mencobanya sekarang.
 
@@ -161,7 +162,7 @@ Kalau yang berubah data contohnya, misalnya daftar menu, pakai `db:online:ulang`
 
 ## Menyegarkan data sebelum demo
 
-Riwayat transaksi contoh berakhir di hari langkah 3 dijalankan. Untuk mengulang data sampai hari ini, gunakan perintah ini. **Semua data di database online akan dihapus**, termasuk pesanan atau presensi yang dibuat saat uji coba:
+Riwayat transaksi contoh berakhir di hari langkah 3 dijalankan. Untuk mengulang data sampai hari ini, gunakan perintah ini. **Semua data di database online akan dihapus**, termasuk transaksi dan akun yang dibuat saat uji coba:
 
 ```powershell
 $env:DATABASE_URL='postgresql://...'
@@ -175,7 +176,50 @@ npm --prefix backend run db:online:ulang
 Remove-Item Env:DATABASE_URL
 ```
 
-Lalu tekan **Perbarui** di Dashboard.
+Lalu tekan **Perbarui** di halaman Forecasting.
+
+## Memindahkan project Vercel yang sudah ada
+
+Bagian ini untuk yang sudah meng-online-kan versi lengkap dari repo `capstone_project_kelompok15`. Ketiga project Vercel dipakai lagi, sehingga alamat website dan Environment Variables tidak berubah. Selama proses ini website tidak bisa dipakai beberapa menit.
+
+**A. Pindahkan sambungan Git.** Ulangi untuk `kosanmantan-analitik`, `kosanmantan-api`, dan `kosanmantan`:
+
+1. Buka project, lalu **Settings → Git**.
+2. Di bagian **Connected Git Repository**, klik **Disconnect**.
+3. Sambungkan ke GitHub lagi dan pilih repo `capstone_kel15`. Root Directory tidak perlu diubah.
+4. Buka **Deployments → Create Deployment**, isi `main`, lalu klik **Create Deployment**. Tunggu sampai berstatus *Ready*.
+
+**B. Isi ulang database.** Struktur tabelnya berbeda, jadi database online harus dikosongkan lalu diisi lagi. **Semua data di database online akan dihapus**, termasuk transaksi dan akun yang dibuat saat uji coba. Siapkan folder repo ini di laptop (lewati `git clone` bila sudah ada):
+
+```powershell
+git clone https://github.com/palenibos/capstone_kel15.git C:\capstone\capstone_kel15
+```
+
+```powershell
+cd C:\capstone\capstone_kel15
+```
+
+```powershell
+npm --prefix backend install
+```
+
+Lalu isi ulang databasenya. `DATABASE_URL` bisa disalin dari **Settings → Environment Variables** di project `kosanmantan-api`:
+
+```powershell
+$env:DATABASE_URL='postgresql://...'
+```
+
+```powershell
+npm --prefix backend run db:online:ulang
+```
+
+```powershell
+Remove-Item Env:DATABASE_URL
+```
+
+**C. Selesaikan.** Login sebagai `admin`, buka **Forecasting**, lalu tekan **Perbarui**. Di project `kosanmantan-api`, variabel `TRUST_PROXY` tidak dipakai lagi dan boleh dihapus.
+
+Untuk kembali ke versi lengkap, sambungkan lagi ketiga project ke repo `capstone_project_kelompok15`, buat deployment baru, lalu jalankan `db:online:ulang` dari folder repo itu.
 
 ## Keamanan
 
@@ -192,13 +236,14 @@ Lalu tekan **Perbarui** di Dashboard.
 | Gejala | Penyebab dan solusi |
 |---|---|
 | Tombol **Perbarui** atau halaman terasa lama | Server dan database berjauhan. `vercel.json` di `backend` dan `analytics` sudah menetapkan Singapura (`sin1`); pastikan region database Neon juga Singapore |
-| Website tidak bisa login, muncul *Network Error* | `VITE_API_URL` kosong atau salah. Perbaiki di project frontend, lalu **Redeploy**, karena nilai ini dibaca saat build |
-| Dashboard: "Service analitik tidak aktif" | `ANALYTICS_URL` di backend salah. Cek alamatnya bisa membuka `/health` |
-| Dashboard: "ANALYTICS_TOKEN di backend dan di service analitik tidak sama" | Samakan `ANALYTICS_TOKEN` di kedua project, lalu Redeploy keduanya |
-| Backend error 500, atau `/menu` kosong atau error | Langkah 3 belum dijalankan, atau `DATABASE_URL` di backend berbeda dengan yang dipakai di langkah 3 |
+| Tidak bisa login, muncul *Network Error* | `VITE_API_URL` kosong atau salah. Perbaiki di project frontend, lalu **Redeploy**, karena nilai ini dibaca saat build |
+| Forecasting: "Service analitik tidak aktif" | `ANALYTICS_URL` di backend salah. Cek alamatnya bisa membuka `/health` |
+| Forecasting: "ANALYTICS_TOKEN di backend dan di service analitik tidak sama" | Samakan `ANALYTICS_TOKEN` di kedua project, lalu Redeploy keduanya |
+| Login gagal dengan error 500 | Langkah 3 belum dijalankan, atau `DATABASE_URL` di backend berbeda dengan yang dipakai di langkah 3 |
 | `db:online:siapkan`: "DATABASE_URL belum diisi" | Perintah `$env:DATABASE_URL=...` belum dijalankan di **terminal yang sama** |
+| `db:online:siapkan`: "Database ini masih berisi versi lama aplikasi" | Databasenya masih berisi versi lengkap. Lihat *Memindahkan project Vercel yang sudah ada*, bagian B |
 | `db:online:siapkan`: `ETIMEDOUT` / `ECONNREFUSED` | Jaringan (mis. WiFi kampus) memblokir koneksi database. Coba pakai hotspot HP |
-| Setelah pembaruan, dashboard error padahal halaman lain normal | Migrasi baru belum dijalankan di database online. Lihat *Memperbarui aplikasi yang sudah online* |
+| Setelah pembaruan, satu halaman error padahal halaman lain normal | Migrasi baru belum dijalankan di database online. Lihat *Memperbarui aplikasi yang sudah online* |
 | Halaman 404 saat di-refresh | Root Directory project frontend bukan `frontend` |
 
 Setiap kali mengubah Environment Variables, perubahannya baru berlaku setelah **Redeploy** (tab **Deployments** → titik tiga pada deployment terbaru → **Redeploy**).
