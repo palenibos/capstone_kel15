@@ -1,4 +1,4 @@
-// Sumber "waktu sekarang" untuk fitur yang bergantung jam (presensi).
+// Sumber "waktu sekarang" untuk fitur yang bergantung tanggal (laporan, forecasting).
 // Di produksi selalu jam server; tes boleh mengaturnya lewat atur().
 let tetap = null;
 

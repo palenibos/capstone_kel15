@@ -8,8 +8,8 @@ import { LABEL_ROLE } from "../../utils/auth";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const JABATAN_BAWAAN = { kasir: "Kasir", staff_operasional: "Barista" };
 
-// Modal tambah/ubah akun internal. Role hanya dipilih saat menambah;
-// perubahan role sesudahnya lewat halaman Hak Akses (tercatat di riwayat).
+// Modal tambah/ubah akun. Role hanya dipilih saat menambah;
+// perubahan role sesudahnya lewat tombol Ubah Role (tercatat di riwayat).
 export default function FormPengguna({ mode, awal, daftar, menyimpan, onBatal, onSimpan }) {
   const ubahMode = mode === "ubah";
   const [form, setForm] = useState({
@@ -19,14 +19,13 @@ export default function FormPengguna({ mode, awal, daftar, menyimpan, onBatal, o
     password: "",
     role: awal?.role || "kasir",
     jabatan: awal?.jabatan || (ubahMode ? "" : JABATAN_BAWAAN.kasir),
-    jam_masuk_jadwal: (awal?.jam_masuk_jadwal || "08:00").slice(0, 5),
   });
   const [error, setError] = useState({});
   const [pesan, setPesan] = useState("");
 
   const set = (kunci, nilai) => setForm((f) => ({ ...f, [kunci]: nilai }));
   const ubah = (e) => set(e.target.name, e.target.value);
-  const butuhJadwal = form.role !== "admin";
+  const punyaJabatan = form.role !== "admin";
 
   const validasi = () => {
     const err = {};
@@ -40,7 +39,6 @@ export default function FormPengguna({ mode, awal, daftar, menyimpan, onBatal, o
     if (!ubahMode || form.password) {
       if (form.password.length < 8) err.password = "Kata sandi minimal 8 karakter";
     }
-    if (butuhJadwal && !form.jam_masuk_jadwal) err.jam_masuk_jadwal = "Jam masuk wajib diisi";
     return err;
   };
 
@@ -54,10 +52,7 @@ export default function FormPengguna({ mode, awal, daftar, menyimpan, onBatal, o
     const data = { fullName: form.fullName.trim(), username: form.username.trim(), email: form.email.trim() };
     if (form.password) data.password = form.password;
     if (!ubahMode) data.role = form.role;
-    if (butuhJadwal) {
-      data.jabatan = form.jabatan.trim();
-      data.jam_masuk_jadwal = form.jam_masuk_jadwal;
-    }
+    if (punyaJabatan) data.jabatan = form.jabatan.trim();
 
     const gagal = await onSimpan(data);
     if (gagal === "Username sudah dipakai") setError({ username: gagal });
@@ -69,7 +64,7 @@ export default function FormPengguna({ mode, awal, daftar, menyimpan, onBatal, o
     <Modal
       open
       title={ubahMode ? `Ubah ${awal.fullName || awal.username}` : "Tambah Pengguna"}
-      subtitle={ubahMode ? `Role: ${LABEL_ROLE[awal.role]} · ubah role lewat halaman Hak Akses` : "Akun untuk admin, kasir, atau staff operasional"}
+      subtitle={ubahMode ? `Role: ${LABEL_ROLE[awal.role]} · ganti role lewat tombol Ubah Role` : "Akun untuk admin, kasir, atau staff operasional"}
       onClose={onBatal}
     >
       <form onSubmit={kirim} className="space-y-4" noValidate>
@@ -109,20 +104,8 @@ export default function FormPengguna({ mode, awal, daftar, menyimpan, onBatal, o
             <option value="staff_operasional">Staff Operasional</option>
           </Select>
         )}
-        {butuhJadwal && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input id="f-jabatan" name="jabatan" label="Jabatan" placeholder="Kasir, Barista, Chef" value={form.jabatan} onChange={ubah} />
-            <Input
-              id="f-jam"
-              name="jam_masuk_jadwal"
-              type="time"
-              label="Jam masuk jadwal"
-              value={form.jam_masuk_jadwal}
-              onChange={ubah}
-              error={error.jam_masuk_jadwal}
-              hint="Dipakai untuk menghitung keterlambatan"
-            />
-          </div>
+        {punyaJabatan && (
+          <Input id="f-jabatan" name="jabatan" label="Jabatan" placeholder="Kasir, Barista, Chef" value={form.jabatan} onChange={ubah} />
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onBatal}>

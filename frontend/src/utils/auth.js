@@ -5,15 +5,13 @@ const KUNCI_USER = "user";
 export const BERANDA_ROLE = {
   admin: "/admin",
   kasir: "/kasir",
-  staff_operasional: "/staff/presensi",
-  customer: "/",
+  staff_operasional: "/staff/lapor-stok",
 };
 
 export const LABEL_ROLE = {
   admin: "Admin",
   kasir: "Kasir",
   staff_operasional: "Staff Operasional",
-  customer: "Customer",
 };
 
 export function simpanSesi({ access_token, user }) {
@@ -29,12 +27,18 @@ export function ambilToken() {
   return localStorage.getItem(KUNCI_TOKEN);
 }
 
+// Data user yang login, atau null. Sesi dengan role yang tidak dikenal (mis. customer dari versi aplikasi
+// sebelumnya di alamat yang sama) dihapus, supaya pengguna masuk ulang dan tidak terus dialihkan.
 export function ambilUser() {
+  let user = null;
   try {
-    return JSON.parse(localStorage.getItem(KUNCI_USER));
+    user = JSON.parse(localStorage.getItem(KUNCI_USER));
   } catch {
-    return null;
+    // data rusak: diperlakukan seperti belum login
   }
+  if (Object.hasOwn(BERANDA_ROLE, user?.role)) return user;
+  hapusSesi();
+  return null;
 }
 
 export function hapusSesi() {
@@ -45,5 +49,5 @@ export function hapusSesi() {
 }
 
 export function berandaUntuk(role) {
-  return BERANDA_ROLE[role] || "/";
+  return BERANDA_ROLE[role] || "/login";
 }

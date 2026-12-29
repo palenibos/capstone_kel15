@@ -1,9 +1,7 @@
 export const STATUS_PESANAN = {
-  menunggu_pembayaran: { label: "Menunggu pembayaran", varian: "warning" },
   diproses: { label: "Diproses", varian: "neutral" },
   siap_diambil: { label: "Siap diambil", varian: "success" },
   selesai: { label: "Selesai", varian: "success" },
-  batal: { label: "Batal", varian: "danger" },
 };
 
 // Status berikutnya yang boleh dipilih kasir.

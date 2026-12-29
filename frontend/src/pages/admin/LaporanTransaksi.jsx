@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CreditCard, Download, Landmark, Printer, Receipt, ReceiptText, Ticket, UtensilsCrossed, Wallet } from "lucide-react";
+import { CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CreditCard, Download, Landmark, Printer, Receipt, ReceiptText, UtensilsCrossed, Wallet } from "lucide-react";
 import Button from "../../components/internal/Button";
 import Card from "../../components/internal/Card";
 import EmptyState from "../../components/internal/EmptyState";
@@ -21,7 +21,7 @@ const SEBELUMNYA = { harian: "kemarin", mingguan: "minggu lalu", bulanan: "bulan
 const INI = { harian: "Hari ini", mingguan: "Minggu ini", bulanan: "Bulan ini" };
 const SATUAN = { harian: "hari", mingguan: "minggu", bulanan: "bulan" };
 const KOLOM_WAKTU = { harian: "Jam", mingguan: "Hari", bulanan: "Minggu" };
-const METODE = { tunai: "Tunai", qris: "QRIS", debit: "Debit", lainnya: "Tanpa data pembayaran" };
+const METODE = { tunai: "Tunai", qris: "QRIS", debit: "Debit" };
 
 const kapital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const hariIniWib = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -87,8 +87,7 @@ const BARIS_RINGKASAN = [
   ["pendapatan", "Total pendapatan", formatRupiah],
   ["transaksi", "Jumlah transaksi", formatAngka],
   ["rata_rata", "Rata-rata per transaksi", formatRupiah],
-  ["subtotal", "Penjualan menu (sebelum voucher & PBJT)", formatRupiah],
-  ["potongan_voucher", "Total potongan voucher", formatRupiah],
+  ["subtotal", "Penjualan menu (sebelum PBJT)", formatRupiah],
   ["pajak_pbjt", "Total PBJT", formatRupiah],
 ];
 
@@ -103,7 +102,7 @@ function barisCsv(d) {
     ["Periode", NAMA[d.periode], judulPeriode(d.periode, d.mulai)],
     ["Tanggal", d.mulai, d.sampai],
     ["Pembanding", d.pembanding.mulai, d.pembanding.selesai],
-    ["Catatan", "Hanya transaksi yang sudah dibayar. Nilai dalam rupiah."],
+    ["Catatan", "Nilai dalam rupiah, waktu menurut WIB."],
     [],
     ["Ringkasan", "Nilai", kapital(lalu), "Perubahan (%)"],
     ...BARIS_RINGKASAN.map(([k, label]) => [label, r[k].nilai, r[k].sebelumnya, desimalCsv(r[k].persen)]),
@@ -133,7 +132,7 @@ function CetakLaporan({ d, dicetak }) {
           {d.berjalan && p !== "harian" && ` (sampai ${fmt(d.sampai, { day: "numeric", month: "long" })})`} · dibanding {SEBELUMNYA[p]}{" "}
           {rentangTanggal(d.pembanding.mulai, d.pembanding.selesai)}
         </p>
-        <p className="kecil">Hanya transaksi yang sudah dibayar. Dicetak {formatWaktu(dicetak)}.</p>
+        <p className="kecil">Dicetak {formatWaktu(dicetak)}.</p>
       </header>
 
       <section>
@@ -256,14 +255,14 @@ function CetakLaporan({ d, dicetak }) {
             </tbody>
           </table>
         )}
-        <p className="kecil">Pendapatan menu dihitung dari harga menu, sebelum potongan voucher dan PBJT.</p>
+        <p className="kecil">Pendapatan menu dihitung dari harga menu, sebelum PBJT.</p>
       </section>
     </div>,
     document.body
   );
 }
 
-// Laporan hasil transaksi: hanya data nyata (transaksi yang sudah dibayar), tanpa prediksi.
+// Laporan hasil transaksi: hanya data nyata, tanpa prediksi.
 export default function LaporanTransaksi() {
   const [periode, setPeriode] = useState("harian");
   const [tanggal, setTanggal] = useState(hariIniWib);
@@ -367,7 +366,7 @@ export default function LaporanTransaksi() {
         d && (
           <div className={`space-y-5 transition-opacity ${memuat ? "opacity-50" : ""}`} aria-busy={memuat}>
             <p className="text-sm text-kmc-muted2">
-              Hanya transaksi yang sudah dibayar. Dibanding {lalu} ({rentangTanggal(d.pembanding.mulai, d.pembanding.selesai)})
+              Dibanding {lalu} ({rentangTanggal(d.pembanding.mulai, d.pembanding.selesai)})
               {d.berjalan &&
                 (d.periode === "harian"
                   ? ". Hari ini masih berjalan; pembandingnya kemarin sehari penuh."
@@ -381,17 +380,16 @@ export default function LaporanTransaksi() {
               <StatCard icon={ChartColumn} label="Rata-rata per Transaksi" nilai={formatRupiah(d.ringkasan.rata_rata.nilai)} persen={d.ringkasan.rata_rata.persen} pembanding={lalu} catatan={catatan(d.ringkasan.rata_rata, formatRupiah)} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <StatCard icon={Ticket} label="Potongan Voucher" nilai={formatRupiah(d.ringkasan.potongan_voucher.nilai)} persen={d.ringkasan.potongan_voucher.persen} pembanding={lalu} catatan={catatan(d.ringkasan.potongan_voucher, formatRupiah)} />
+              <StatCard icon={UtensilsCrossed} label="Penjualan Menu (sebelum PBJT)" nilai={formatRupiah(d.ringkasan.subtotal.nilai)} persen={d.ringkasan.subtotal.persen} pembanding={lalu} catatan={catatan(d.ringkasan.subtotal, formatRupiah)} />
               <StatCard icon={Landmark} label="Total PBJT" nilai={formatRupiah(d.ringkasan.pajak_pbjt.nilai)} persen={d.ringkasan.pajak_pbjt.persen} pembanding={lalu} catatan={catatan(d.ringkasan.pajak_pbjt, formatRupiah)} />
             </div>
             <p className="text-xs text-kmc-muted2">
-              Penjualan menu {formatRupiah(d.ringkasan.subtotal.nilai)} − potongan voucher {formatRupiah(d.ringkasan.potongan_voucher.nilai)} + PBJT{" "}
-              {formatRupiah(d.ringkasan.pajak_pbjt.nilai)} = pendapatan {formatRupiah(d.ringkasan.pendapatan.nilai)}
+              Penjualan menu {formatRupiah(d.ringkasan.subtotal.nilai)} + PBJT {formatRupiah(d.ringkasan.pajak_pbjt.nilai)} = pendapatan {formatRupiah(d.ringkasan.pendapatan.nilai)}
             </p>
 
             {d.ringkasan.transaksi.nilai === 0 && d.ringkasan.transaksi.sebelumnya === 0 ? (
               <EmptyState icon={ReceiptText} title="Belum ada transaksi">
-                Tidak ada transaksi yang dibayar pada periode ini maupun periode pembandingnya.
+                Tidak ada transaksi pada periode ini maupun periode pembandingnya.
               </EmptyState>
             ) : (
               <>
@@ -480,7 +478,7 @@ export default function LaporanTransaksi() {
                     </ul>
                   </Card>
 
-                  <Card icon={UtensilsCrossed} title="Penjualan per Menu" subtitle="Pendapatan dari harga menu, sebelum potongan voucher dan PBJT" className="min-w-0 xl:col-span-2">
+                  <Card icon={UtensilsCrossed} title="Penjualan per Menu" subtitle="Pendapatan dari harga menu, sebelum PBJT" className="min-w-0 xl:col-span-2">
                     {d.menu.length === 0 ? (
                       <p className="py-8 text-center text-sm text-kmc-muted2">Tidak ada menu terjual pada periode ini.</p>
                     ) : (

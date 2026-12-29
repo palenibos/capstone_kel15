@@ -6,7 +6,7 @@ const pilih = (sql, replacements) => sequelize.query(sql, { replacements, type: 
 
 class ForecastingController {
   // GET /forecasting — hasil model terakhir: forecasting 30 hari mulai hari ini (WIB), 5 menu paling berpotensi
-  // laku dan kebutuhan bahan 7 hari ke depan, serta evaluasi modelnya.
+  // laku dan kebutuhan bahan 7 hari ke depan, serta evaluasi modelnya. Prediksi yang harinya sudah lewat tidak ikut.
   static async lihat(req, res, next) {
     try {
       const hariIni = tanggalWib(0, sekarang());
@@ -15,8 +15,9 @@ class ForecastingController {
           `SELECT p.id_menu, c.name, p.perkiraan_porsi, p.dibuat_pada,
                   to_char(p.periode_mulai, 'YYYY-MM-DD') AS periode_mulai, to_char(p.periode_selesai, 'YYYY-MM-DD') AS periode_selesai
            FROM prediksi_menu p JOIN "Cuisines" c ON c.id = p.id_menu
-           WHERE p.dibuat_pada = (SELECT max(dibuat_pada) FROM prediksi_menu)
-           ORDER BY p.perkiraan_porsi DESC, p.id_menu LIMIT 5`
+           WHERE p.dibuat_pada = (SELECT max(dibuat_pada) FROM prediksi_menu) AND p.periode_selesai >= :hariIni
+           ORDER BY p.perkiraan_porsi DESC, p.id_menu LIMIT 5`,
+          { hariIni }
         ),
         pilih(
           `SELECT to_char(f.tanggal_prediksi, 'YYYY-MM-DD') AS tanggal, f.perkiraan_transaksi, f.perkiraan_pendapatan

@@ -32,7 +32,6 @@ function IsiStruk({ s }) {
         <Baris kiri="No" kanan={s.no_transaksi} />
         <Baris kiri="Waktu" kanan={waktu(s.pembayaran.waktu_bayar)} />
         <Baris kiri="Kasir" kanan={s.kasir} />
-        {s.pelanggan && <Baris kiri="Customer" kanan={s.pelanggan.nama} />}
         <Baris kiri="Jenis" kanan={LABEL_JENIS[s.jenis_pesanan]} />
         <hr className="my-2 border-dashed border-black" />
         {s.items.map((i, k) => (
@@ -44,13 +43,11 @@ function IsiStruk({ s }) {
         ))}
         <hr className="my-2 border-dashed border-black" />
         <Baris kiri="Subtotal" kanan={rp(s.subtotal)} />
-        {s.potongan_voucher > 0 && <Baris kiri="Potongan voucher" kanan={`-${rp(s.potongan_voucher)}`} />}
         <Baris kiri="PBJT 10%" kanan={rp(s.pajak_pbjt)} />
         <Baris kiri="TOTAL" kanan={rp(s.total)} tebal />
         <hr className="my-2 border-dashed border-black" />
         <Baris kiri={LABEL_METODE[s.pembayaran.metode_pembayaran]} kanan={rp(s.pembayaran.nominal_bayar)} />
         <Baris kiri="Kembalian" kanan={rp(s.pembayaran.kembalian)} />
-        {s.poin_didapat ? <Baris kiri="Poin didapat" kanan={`+${s.poin_didapat}`} /> : null}
         <hr className="my-2 border-dashed border-black" />
         <p className="text-center">Terima kasih!</p>
         <p className="text-center">Simpan struk ini sebagai bukti pembayaran.</p>

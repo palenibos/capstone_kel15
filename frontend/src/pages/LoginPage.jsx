@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
@@ -50,18 +50,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthShell
-      title="Masuk"
-      subtitle="Masuk ke akun Kosan Mantan Coffee"
-      footer={
-        <>
-          Belum punya akun?{" "}
-          <Link to="/daftar" className="font-semibold text-kmc-acc hover:underline">
-            Daftar sebagai customer
-          </Link>
-        </>
-      }
-    >
+    <AuthShell title="Masuk" subtitle="SIM Operasional Kosan Mantan Coffee">
       <form onSubmit={kirim} className="space-y-4" noValidate>
         {pesan && (
           <div role="alert" className="rounded-xl border border-kmc-danger/40 bg-kmc-danger/10 px-3.5 py-2.5 text-sm text-kmc-danger">
@@ -91,7 +80,7 @@ export default function LoginPage() {
         <Button type="submit" icon={LogIn} className="w-full py-3" disabled={loading}>
           {loading ? "Memproses..." : "Masuk"}
         </Button>
-        <p className="text-center text-xs text-kmc-muted2">Akun admin, kasir, dan staff dibuat oleh admin kafe.</p>
+        <p className="text-center text-xs text-kmc-muted2">Belum punya akun? Minta admin kafe untuk membuatkannya.</p>
       </form>
     </AuthShell>
   );

@@ -12,10 +12,10 @@ const lihat = async () => {
 const kosongkan = () => q(`DELETE FROM hasil_forecasting; DELETE FROM prediksi_menu; DELETE FROM evaluasi_model`); // forecast_bahan ikut terhapus
 
 // Satu hasil model: forecasting dari hari ke-`dari` sampai ke-`sampai` dihitung dari hari ini.
-async function isi({ dari, sampai, dibuat = "2026-12-04T17:30:00Z", transaksi = 120, porsi = 100 }) {
+async function isi({ dari, sampai, dibuat = "2026-12-04T17:30:00Z", transaksi = 120, porsi = 100, mulaiPrediksi = 0 }) {
   const awal = tanggalWib(0);
   await q(`INSERT INTO prediksi_menu(id_menu, periode_mulai, periode_selesai, perkiraan_porsi, dibuat_pada, "createdAt", "updatedAt")
-           SELECT id, :a, :b, :porsi + id, :dibuat, now(), now() FROM "Cuisines"`, { a: awal, b: tanggalWib(6), dibuat, porsi });
+           SELECT id, :a, :b, :porsi + id, :dibuat, now(), now() FROM "Cuisines"`, { a: tanggalWib(mulaiPrediksi), b: tanggalWib(mulaiPrediksi + 6), dibuat, porsi });
   await q(`INSERT INTO hasil_forecasting(tanggal_prediksi, perkiraan_transaksi, perkiraan_pendapatan, dibuat_pada, "createdAt", "updatedAt")
            SELECT g::date, :transaksi, 4000000, :dibuat, now(), now()
            FROM generate_series(:awal::date + :dari, :awal::date + :sampai, '1 day') g`, { awal, dari, sampai, dibuat, transaksi });
@@ -73,9 +73,14 @@ test("hanya hasil model terakhir yang dipakai", async () => {
 });
 
 test("hasil model lama: hari yang sudah lewat tidak ditampilkan", async () => {
-  await isi({ dari: -40, sampai: -11 });
-  const { forecasting, kebutuhan_bahan } = await lihat();
-  expect([forecasting, kebutuhan_bahan]).toEqual([[], []]);
+  await isi({ dari: -40, sampai: -11, mulaiPrediksi: -40 });
+  const { forecasting, kebutuhan_bahan, prediksi_menu } = await lihat();
+  expect([forecasting, kebutuhan_bahan, prediksi_menu.items]).toEqual([[], [], []]);
+});
+
+test("prediksi menu tampil sampai hari terakhir periodenya", async () => {
+  await isi({ dari: -6, sampai: 23, mulaiPrediksi: -6 });
+  expect((await lihat()).prediksi_menu.items).toHaveLength(5);
 });
 
 test("evaluasi model terbaru (MAE, RMSE, MAPE, MAPE pembanding)", async () => {

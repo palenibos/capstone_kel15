@@ -2,9 +2,9 @@ import { useState } from "react";
 
 const L = 640;
 const T = 240;
-const PAD = { kiri: 48, kanan: 12, atas: 20, bawah: 32 };
+const PAD = { kiri: 48, kanan: 24, atas: 20, bawah: 32 };
 
-// Grafik garis SVG. data: [{ label, nilai, tanda?, detail }] — `tanda` = nama event (garis kuning putus-putus).
+// Grafik garis SVG. data: [{ label, nilai, detail }]
 export default function LineChart({ data, format = String, judul }) {
   const [aktif, setAktif] = useState(null);
   const maks = Math.max(...data.map((d) => d.nilai), 1) * 1.15;
@@ -26,14 +26,11 @@ export default function LineChart({ data, format = String, judul }) {
             </text>
           </g>
         ))}
-        {data.map((d, i) =>
-          d.tanda ? <line key={`e${i}`} x1={x(i)} x2={x(i)} y1={PAD.atas} y2={PAD.atas + tinggi} stroke="var(--color-kmc-acc)" strokeDasharray="4 4" /> : null
-        )}
         <path d={jalur} fill="none" stroke="var(--color-kmc-acc2)" strokeWidth="2.5" />
         {data.map((d, i) => (
           <g key={d.label} onMouseEnter={() => setAktif(i)} onMouseLeave={() => setAktif(null)}>
             <rect x={x(i) - lebar / data.length / 2} y={PAD.atas} width={lebar / data.length} height={tinggi} fill="transparent" />
-            <circle cx={x(i)} cy={y(d.nilai)} r={aktif === i ? 5 : d.tanda ? 4 : 2.5} fill={d.tanda ? "var(--color-kmc-acc)" : "var(--color-kmc-acc2)"} />
+            <circle cx={x(i)} cy={y(d.nilai)} r={aktif === i ? 5 : 2.5} fill="var(--color-kmc-acc2)" />
             {i % tiapLabel === 0 && (
               <text x={x(i)} y={T - 10} textAnchor="middle" fontSize="11" fill="var(--color-kmc-muted2)">
                 {d.label}

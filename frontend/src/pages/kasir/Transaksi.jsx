@@ -4,9 +4,7 @@ import toast from "react-hot-toast";
 import Badge from "../../components/internal/Badge";
 import Button from "../../components/internal/Button";
 import Card from "../../components/internal/Card";
-import Modal from "../../components/internal/Modal";
 import Tabs from "../../components/internal/Tabs";
-import ModalBayar from "../../components/kasir/ModalBayar";
 import StrukModal from "../../components/kasir/StrukModal";
 import api, { pesanError } from "../../utils/axios";
 import { formatRupiah } from "../../utils/format";
@@ -21,14 +19,12 @@ const geserHari = (t, n) => {
 };
 const formatJudulTanggal = (t) =>
   new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${t}T00:00:00Z`));
-const FILTER = ["semua", "menunggu_pembayaran", "diproses", "siap_diambil", "selesai", "batal"];
+const FILTER = ["semua", ...Object.keys(STATUS_PESANAN)];
 
 export default function Transaksi() {
   const [tanggal, setTanggal] = useState(hariIniWib);
   const [daftar, setDaftar] = useState([]);
   const [filter, setFilter] = useState("semua");
-  const [bayar, setBayar] = useState(null);
-  const [batal, setBatal] = useState(null);
   const [struk, setStruk] = useState(null);
   const [sibuk, setSibuk] = useState(null);
 
@@ -69,20 +65,6 @@ export default function Transaksi() {
       toast.error(pesanError(e, "Status gagal diubah"));
     } finally {
       setSibuk(null);
-    }
-  };
-
-  const kirimBayar = async (pembayaran) => {
-    try {
-      await api.post(`/pos/transaksi/${bayar.id_transaksi}/bayar`, pembayaran);
-      toast.success(`${bayar.no_transaksi} dibayar`);
-      const id = bayar.id_transaksi;
-      setBayar(null);
-      await muat();
-      setStruk(id);
-      return null;
-    } catch (e) {
-      return pesanError(e, "Pembayaran gagal");
     }
   };
 
@@ -127,7 +109,6 @@ export default function Transaksi() {
             <tr>
               <th className="px-3 py-3 font-semibold">No</th>
               <th className="px-3 py-3 font-semibold">Waktu</th>
-              <th className="px-3 py-3 font-semibold">Sumber</th>
               <th className="px-3 py-3 font-semibold">Pesanan</th>
               <th className="px-3 py-3 text-right font-semibold">Total</th>
               <th className="px-3 py-3 font-semibold">Metode</th>
@@ -138,7 +119,7 @@ export default function Transaksi() {
           <tbody className="divide-y divide-kmc-border">
             {tampil.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-10 text-center text-kmc-muted2">
+                <td colSpan={7} className="px-3 py-10 text-center text-kmc-muted2">
                   Belum ada transaksi pada tanggal ini.
                 </td>
               </tr>
@@ -150,34 +131,20 @@ export default function Transaksi() {
                 <tr key={t.id_transaksi}>
                   <td className="px-3 py-3 font-semibold whitespace-nowrap text-kmc-acc">{t.no_transaksi}</td>
                   <td className="px-3 py-3 whitespace-nowrap text-kmc-muted tabular-nums">{jam(t.tanggal_waktu)}</td>
-                  <td className="px-3 py-3">
-                    <Badge variant={t.sumber_pesanan === "website" ? "warning" : "neutral"}>{t.sumber_pesanan === "website" ? "Website" : "Kasir"}</Badge>
-                    {t.pelanggan && <p className="mt-1 text-xs text-kmc-muted2">{t.pelanggan.nama}</p>}
-                  </td>
                   <td className="max-w-[180px] px-3 py-3 text-xs text-kmc-muted">{t.items.map((i) => `${i.jumlah}× ${i.nama}`).join(", ")}</td>
                   <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">{formatRupiah(t.total)}</td>
-                  <td className="px-3 py-3 whitespace-nowrap text-kmc-muted">{t.pembayaran ? LABEL_METODE[t.pembayaran.metode_pembayaran] : "-"}</td>
+                  <td className="px-3 py-3 whitespace-nowrap text-kmc-muted">{LABEL_METODE[t.pembayaran.metode_pembayaran]}</td>
                   <td className="px-3 py-3 whitespace-nowrap">
                     <Badge variant={s.varian}>{s.label}</Badge>
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap justify-end gap-1">
-                      {t.status_pesanan === "menunggu_pembayaran" && (
-                        <>
-                          <Button className="px-2 py-1.5 text-xs" onClick={() => setBayar(t)}>
-                            Bayar
-                          </Button>
-                          <Button variant="danger" className="px-2 py-1.5 text-xs" onClick={() => setBatal(t)}>
-                            Batalkan
-                          </Button>
-                        </>
-                      )}
                       {berikut && (
                         <Button variant="outline" className="whitespace-nowrap px-2 py-1.5 text-xs" disabled={sibuk === t.id_transaksi} onClick={() => ubahStatus(t, berikut)}>
                           {STATUS_PESANAN[berikut].label}
                         </Button>
                       )}
-                      <Button variant="ghost" icon={Printer} className="px-2 py-1.5 text-xs" disabled={!t.pembayaran} onClick={() => setStruk(t.id_transaksi)} aria-label={`Cetak struk ${t.no_transaksi}`}>
+                      <Button variant="ghost" icon={Printer} className="px-2 py-1.5 text-xs" onClick={() => setStruk(t.id_transaksi)} aria-label={`Cetak struk ${t.no_transaksi}`}>
                         Struk
                       </Button>
                     </div>
@@ -189,33 +156,7 @@ export default function Transaksi() {
         </table>
       </div>
 
-      {bayar && <ModalBayar total={bayar.total} judul={`Bayar ${bayar.no_transaksi}`} onBatal={() => setBayar(null)} onKonfirmasi={kirimBayar} />}
       {struk && <StrukModal idTransaksi={struk} onTutup={() => setStruk(null)} />}
-      <Modal
-        open={!!batal}
-        title={`Batalkan ${batal?.no_transaksi}?`}
-        onClose={() => setBatal(null)}
-        width="max-w-md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setBatal(null)}>
-              Kembali
-            </Button>
-            <Button
-              variant="danger"
-              disabled={sibuk === batal?.id_transaksi}
-              onClick={async () => {
-                await ubahStatus(batal, "batal");
-                setBatal(null);
-              }}
-            >
-              {sibuk === batal?.id_transaksi ? "Membatalkan…" : "Ya, batalkan"}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-kmc-muted">Pesanan yang belum dibayar ini dibatalkan. Customer melihat status Batal di halaman pesanannya.</p>
-      </Modal>
     </Card>
   );
 }

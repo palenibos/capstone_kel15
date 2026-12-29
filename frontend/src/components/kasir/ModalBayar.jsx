@@ -23,7 +23,7 @@ function GambarQris() {
 }
 
 // Modal pembayaran di kasir. onKonfirmasi({ metode, nominal_bayar? }) mengembalikan pesan error atau null.
-export default function ModalBayar({ total, judul, rincian, onBatal, onKonfirmasi }) {
+export default function ModalBayar({ total, onBatal, onKonfirmasi }) {
   const [metode, setMetode] = useState("tunai");
   const [uang, setUang] = useState("");
   const [pesan, setPesan] = useState("");
@@ -51,9 +51,8 @@ export default function ModalBayar({ total, judul, rincian, onBatal, onKonfirmas
   const batal = () => !sibuk.current && onBatal();
 
   return (
-    <Modal open title={judul || "Proses Pembayaran"} onClose={batal} width="max-w-md">
+    <Modal open title="Proses Pembayaran" onClose={batal} width="max-w-md">
       <div className="space-y-5">
-        {rincian}
         <div className="rounded-2xl bg-kmc-acc/10 p-4 text-center">
           <p className="text-xs text-kmc-muted2">Total tagihan</p>
           <p className="text-3xl font-bold text-kmc-acc">{formatRupiah(total)}</p>
@@ -107,7 +106,7 @@ export default function ModalBayar({ total, judul, rincian, onBatal, onKonfirmas
         {metode === "qris" && (
           <div className="space-y-2 text-center">
             <GambarQris />
-            <p className="text-xs text-kmc-muted2">Konfirmasi setelah pembayaran berhasil di aplikasi customer.</p>
+            <p className="text-xs text-kmc-muted2">Konfirmasi setelah pembayaran berhasil di aplikasi pembeli.</p>
           </div>
         )}
         {metode === "debit" && <p className="rounded-xl bg-white/5 p-4 text-sm text-kmc-muted">Konfirmasi setelah transaksi di mesin EDC berhasil.</p>}
